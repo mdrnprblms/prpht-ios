@@ -11,6 +11,7 @@ import SwiftUI
 struct CrashGameView: View {
     @ObservedObject var vm: CrashGameViewModel
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 18) {
@@ -61,7 +62,7 @@ struct CrashGameView: View {
                     .transition(.opacity)
             }
         }
-        .modifier(MGShake(progress: vm.shake))
+        .modifier(MGShake(progress: reduceMotion ? 0 : vm.shake))
         .animation(.easeInOut(duration: 0.25), value: vm.commitment)
     }
 
@@ -153,7 +154,7 @@ struct CrashGameView: View {
                 if vm.isArming {
                     ProgressView()
                         .progressViewStyle(.circular)
-                        .tint(.white)
+                        .tint(Brand.onAccent)
                         .scaleEffect(0.8)
                 }
                 // No .monospacedDigit() here: the Zalando faces widen the
@@ -162,7 +163,7 @@ struct CrashGameView: View {
                 Text(vm.actionTitle)
                     .font(zalando(.bold, 17))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Brand.onAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(

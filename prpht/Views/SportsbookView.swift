@@ -271,7 +271,7 @@ struct OddsButton: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(Color.primary.opacity(placed ? 0 : 0.07))
             )
-            .foregroundStyle(placed ? Color.white : Color.primary)
+            .foregroundStyle(placed ? Brand.onAccent : Color.primary)
         }
         .buttonStyle(SquishButtonStyle())
         .accessibilityLabel("Bet £1 on \(pick.sel.name) at \(fractionalOdds(pick.sel.odds))")
@@ -310,7 +310,7 @@ struct BetSlipBar: View {
                     .font(zalando(.black, 13))
                     .foregroundStyle(Brand.accent(scheme))
                     .frame(width: 24, height: 24)
-                    .background(Circle().fill(Color.white))
+                    .background(Circle().fill(Brand.onAccent))
                 Text("Bet Slip")
                     .font(zalando(.bold, 17))
                 Spacer(minLength: 8)
@@ -323,7 +323,7 @@ struct BetSlipBar: View {
                     .font(.system(size: 14, weight: .bold))
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
-            .foregroundStyle(Color.white)
+            .foregroundStyle(Brand.onAccent)
             .background(TopRoundedRectangle(radius: 18).fill(Brand.accent(scheme)))
             .shadow(color: .black.opacity(0.12), radius: 10, y: -3)
         }

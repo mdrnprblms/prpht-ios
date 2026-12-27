@@ -191,6 +191,7 @@ let pmColors: [Color] = [
 /// legend — the whole of what the old History sheet showed.
 struct PmHistoryPanel: View {
     let fixtureId: String
+    var showsChart = true
     @State private var pos: Int = 89
 
     var body: some View {
@@ -201,15 +202,15 @@ struct PmHistoryPanel: View {
         return VStack(alignment: .leading, spacing: 7) {
             Text(data.fixture.match)
                 .font(zalando(.black, 15))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .lineLimit(showsChart ? 1 : 2)
+                .minimumScaleFactor(showsChart ? 0.8 : 0.4)
             Text("\(KickoffParser.label(from: data.fixture.time)) · \(data.fixture.league)")
                 .font(zalando(.regular, 11))
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(showsChart ? 1 : 2)
                 .minimumScaleFactor(0.8)
 
-            if !series.isEmpty {
+            if showsChart && !series.isEmpty {
                 ChartCanvas(series: series,
                             pos: Binding(get: { min(pos, n - 1) }, set: { pos = $0 }))
                     .frame(height: 96)
@@ -231,7 +232,7 @@ struct PmHistoryPanel: View {
                         Spacer(minLength: 6)
                         Text("\(Int((series[si][min(p, series[si].count - 1)].p) * 100))%")
                             .font(zalando(.black, 12))
-                            .foregroundStyle(pmColors[si % pmColors.count])
+                            .foregroundStyle(Color.primary)
                     }
                 }
             }
@@ -375,7 +376,7 @@ struct BetBubble: View {
                             .font(zalando(.bold, 11))
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(Capsule().fill(Brand.accent(scheme)))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Brand.onAccent)
                     }
                     .buttonStyle(SquishButtonStyle())
                     Spacer()

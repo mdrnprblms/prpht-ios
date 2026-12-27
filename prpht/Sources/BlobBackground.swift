@@ -19,6 +19,7 @@ struct BlobBackgroundView: View {
     /// is no point painting an ambient background nobody can see, and this is
     /// the most expensive thing the app draws.
     var paused: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Internal grid, upscaled by the draw. Same dimensions as the web canvas:
     /// the smoothing on that upscale is what makes the blob edges soft, so the
@@ -46,10 +47,11 @@ struct BlobBackgroundView: View {
 
     var body: some View {
         GeometryReader { geo in
-            TimelineView(.animation(minimumInterval: redrawInterval, paused: paused)) { timeline in
+            TimelineView(.animation(minimumInterval: redrawInterval, paused: paused || reduceMotion)) { timeline in
                 Canvas { ctx, size in
                     let ts = timeline.date.timeIntervalSinceReferenceDate
-                    let tint = ease.step(toward: washTint(teamColor), ts: ts)
+                    let target = washTint(teamColor)
+                    let tint = reduceMotion ? target : ease.step(toward: target, ts: ts)
                     guard let cg = field(at: ts, tint: tint, dark: traitDark) else { return }
                     ctx.draw(Image(decorative: cg, scale: 1).interpolation(.high),
                              in: CGRect(origin: .zero, size: size))

@@ -68,7 +68,7 @@ struct DropdownPillLabel: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
         .background(Capsule().fill(Brand.accent(scheme)))
-        .foregroundStyle(Color.white)
+        .foregroundStyle(Brand.onAccent)
     }
 }
 
@@ -142,6 +142,8 @@ struct ForYouView: View {
                 }
             }
             .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 4)
+            // Bars stay compact, as system bars do; the content below scales.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
 
             if slots.isEmpty {
                 Spacer()
@@ -269,6 +271,7 @@ struct VerticalPager<Content: View>: View {
     @State private var index = 0
     @State private var lastTouch = Date()
     @GestureState private var drag: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(count: Int,
          wraps: Bool = false,
@@ -282,7 +285,10 @@ struct VerticalPager<Content: View>: View {
         self.content = content
     }
 
-    private let settle = Animation.interactiveSpring(response: 0.35, dampingFraction: 0.86)
+    private var settle: Animation {
+        reduceMotion ? .easeOut(duration: 0.15)
+                     : .interactiveSpring(response: 0.35, dampingFraction: 0.86)
+    }
 
     private var wrapping: Bool { wraps && count >= 3 }
 
@@ -346,7 +352,7 @@ struct VerticalPager<Content: View>: View {
         // the card sliding away a second later.
         .simultaneousGesture(TapGesture().onEnded { lastTouch = Date() })
         .onReceive(pagerTick) { now in
-            guard let wait = autoAdvance, count > 1,
+            guard !reduceMotion, let wait = autoAdvance, count > 1,
                   now.timeIntervalSince(lastTouch) >= wait else { return }
             lastTouch = now
             index = wrapping ? index + 1 : (index + 1) % count
@@ -375,6 +381,11 @@ struct SwipeCard: View {
     let fixture: Fixture
     @ObservedObject var state: AppState
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At large text sizes the graph gives its room to the selection, which
+    /// must never truncate.
+    private var isLargeText: Bool { typeSize >= .xxLarge }
 
     /// Prediction markets have no single featured pick, so they keep a £1 pill
     /// per runner in the middle of the card and drop Bet from the rail — the
@@ -397,11 +408,15 @@ struct SwipeCard: View {
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Capsule().fill(Color.primary.opacity(0.07)))
             }
+            // Chips are labels, not reading text: cap them before they break.
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .padding(.bottom, 14)
 
             // The old History sheet, inlined: every card carries its own price
             // history, scrubbable in place.
-            PmHistoryPanel(fixtureId: fixture.id)
+            PmHistoryPanel(fixtureId: fixture.id, showsChart: !isLargeText)
                 .padding(.bottom, 16)
 
             Spacer(minLength: 8)
@@ -410,8 +425,9 @@ struct SwipeCard: View {
             Text(headline.selection?.line ?? headline.text)
                 .font(zalando(.heavy, 30))
                 .lineSpacing(4)
-                .lineLimit(4)
-                .minimumScaleFactor(0.6)
+                .lineLimit(isLargeText ? nil : 4)
+                .minimumScaleFactor(isLargeText ? 0.3 : 0.6)
+                .layoutPriority(1)
                 .padding(.bottom, 10)
 
             if isMarket {
@@ -441,6 +457,9 @@ struct SwipeCard: View {
                             .font(zalando(.regular, 12))
                             .foregroundStyle(.secondary)
                     }
+                    // The price is never cut short.
+                    .lineLimit(1)
+                    .fixedSize()
                 }
 
                 Spacer(minLength: 8)
@@ -461,6 +480,8 @@ struct SwipeCard: View {
                 .font(zalando(.bold, 19))
                 .foregroundStyle(Brand.winGreen)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.4)
         .padding(.bottom, 14)
     }
 
@@ -478,6 +499,8 @@ struct SwipeCard: View {
             }
         }
         .frame(width: 62)
+        // A fixed-width column, so its captions stop growing before they clip.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private var shareText: String {
@@ -580,7 +603,7 @@ struct BetButton: View {
                         RoundedRectangle(cornerRadius: 12)
                             .fill(placed ? Brand.accent(scheme) : Color.primary.opacity(0.06))
                     )
-                    .foregroundStyle(placed ? Color.white : Color.primary)
+                    .foregroundStyle(placed ? Brand.onAccent : Color.primary)
                 }
                 .buttonStyle(SquishButtonStyle())
                 .accessibilityLabel("Bet £1 on \(sel.name) at \(fractionalOdds(sel.odds))")

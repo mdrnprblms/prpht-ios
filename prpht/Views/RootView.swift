@@ -14,6 +14,7 @@ import SwiftUI
 struct RootView: View {
     @StateObject private var state = AppState()
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -43,7 +44,7 @@ struct RootView: View {
                 Spacer()
                 if state.slipBarVisible {
                     BetSlipBar(state: state)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
                 PageNavBar(state: state)
             }
@@ -71,7 +72,7 @@ struct RootView: View {
             ZStack {
                 if let match = state.openMatch {
                     HeadToHeadOverlay(state: state, match: match)
-                        .transition(.move(edge: .bottom))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom))
                 }
             }
             .animation(.spring(response: 0.36, dampingFraction: 0.86), value: state.openMatch?.id)
@@ -81,7 +82,7 @@ struct RootView: View {
             if let toast = state.toast {
                 ToastView(text: toast)
                     .padding(.top, 8)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
         .animation(.easeInOut(duration: 0.2), value: state.toast)
@@ -132,6 +133,7 @@ struct PageNavBar: View {
             tab(.friends)
         }
         .frame(height: 56)
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .background(
             Rectangle()
                 .fill(.ultraThinMaterial)
@@ -155,7 +157,7 @@ struct PageNavBar: View {
                 .kerning(1.2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .foregroundStyle(active ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.secondary))
+                .foregroundStyle(active ? AnyShapeStyle(Brand.onAccent) : AnyShapeStyle(Color.secondary))
                 .padding(.vertical, 6)
                 .padding(.horizontal, 4)
                 .background(
@@ -175,7 +177,7 @@ struct PageNavBar: View {
         } label: {
             Image(systemName: "plus")
                 .font(zalando(.bold, 18))
-                .foregroundStyle(.white)
+                .foregroundStyle(Brand.onAccent)
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(Brand.accent(scheme)))
                 .shadow(color: .black.opacity(0.2), radius: 6, y: 3)

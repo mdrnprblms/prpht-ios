@@ -348,7 +348,7 @@ struct BlackjackView: View {
                 if vm.isBusy {
                     ProgressView()
                         .progressViewStyle(.circular)
-                        .tint(.white)
+                        .tint(Brand.onAccent)
                         .scaleEffect(0.8)
                 }
                 Text(vm.actionTitle)
@@ -356,7 +356,7 @@ struct BlackjackView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Brand.onAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(
@@ -428,7 +428,7 @@ struct PlayingCardView: View {
                 Text(String(aceValue))
                     .font(zalando(.black, width * 0.19))
                     .monospacedDigit()
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color(light: 0xFFFFFF, dark: 0x12180A))
                     .padding(.horizontal, width * 0.09)
                     .padding(.vertical, width * 0.03)
                     .background(Capsule().fill(Brand.textBrand))

@@ -123,7 +123,7 @@ struct FixtureOddsButton: View {
                 RoundedRectangle(cornerRadius: 10)
                     .fill(placed ? Brand.accent(scheme) : Color.primary.opacity(0.06))
             )
-            .foregroundStyle(placed ? Color.white : Color.primary)
+            .foregroundStyle(placed ? Brand.onAccent : Color.primary)
         }
         .buttonStyle(SquishButtonStyle())
         .accessibilityLabel("Bet £1 on \(sel.name) at \(fractionalOdds(sel.odds))")
@@ -315,7 +315,7 @@ struct ThreadGamesStrip: View {
                     HStack(spacing: 8) {
                         Image(systemName: match.game.symbol)
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Brand.onAccent)
                             .frame(width: 26, height: 26)
                             .background(Circle().fill(Brand.accent(scheme)))
                         VStack(alignment: .leading, spacing: 1) {
@@ -329,7 +329,7 @@ struct ThreadGamesStrip: View {
                         Spacer(minLength: 0)
                         Text("Play")
                             .font(zalando(.bold, 12))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Brand.onAccent)
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .background(Capsule().fill(Brand.accent(scheme)))
                     }
@@ -389,7 +389,7 @@ struct FriendBetCard: View {
                         .font(zalando(.bold, 13))
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .background(Capsule().fill(Brand.accent(scheme)))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Brand.onAccent)
                 }
                 .buttonStyle(SquishButtonStyle())
                 Spacer()
@@ -488,7 +488,7 @@ struct ZCircle: View {
             .overlay(
                 Text(letter)
                     .font(zalando(.black, size * 0.42))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(colorHex.uppercased() == "#A6BE47" ? Brand.onAccent : .white)
             )
     }
 }

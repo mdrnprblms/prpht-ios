@@ -68,7 +68,7 @@ struct BetSlipSheet: View {
                     .font(zalando(.black, 13))
                     .foregroundStyle(Brand.accent(scheme))
                     .frame(width: 24, height: 24)
-                    .background(Circle().fill(Color.white))
+                    .background(Circle().fill(Brand.onAccent))
                 Text("Bet Slip").font(zalando(.bold, 17))
                 Spacer(minLength: 8)
                 Text("\(money(state.totalStake)) · Returns \(money(state.totalReturns))")
@@ -79,7 +79,7 @@ struct BetSlipSheet: View {
                     .font(.system(size: 14, weight: .bold))
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
-            .foregroundStyle(Color.white)
+            .foregroundStyle(Brand.onAccent)
             .background(Brand.accent(scheme))
             .contentShape(Rectangle())
         }
@@ -139,7 +139,7 @@ struct BetSlipSheet: View {
             } label: {
                 Group {
                     if state.simulating {
-                        HStack(spacing: 8) { ProgressView().tint(.white); Text("Simulating…") }
+                        HStack(spacing: 8) { ProgressView().tint(Brand.onAccent); Text("Simulating…") }
                     } else if state.settled {
                         Text("Bet again")
                     } else {
@@ -147,7 +147,7 @@ struct BetSlipSheet: View {
                     }
                 }
                 .font(zalando(.bold, 17))
-                .foregroundStyle(.white)
+                .foregroundStyle(Brand.onAccent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
                 .background(RoundedRectangle(cornerRadius: 14).fill(Brand.accent(scheme)))

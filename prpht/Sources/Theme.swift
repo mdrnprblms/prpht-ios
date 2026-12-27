@@ -10,7 +10,10 @@ import SwiftUI
 enum Brand {
     static let whiteGrape   = Color(hex: 0xA6BE47)   // Pantone White Grape
     static let darkAccent   = Color(hex: 0x8FB026)   // dark-mode accent
-    static let winGreen     = Color(hex: 0x61AD34)
+    /// Green for win text: dark enough to read on the light ground.
+    static let winGreen     = Color(light: 0x36701A, dark: 0x61AD34)
+    /// Text and glyphs on an accent fill. White only reaches 2.1:1 on White Grape.
+    static let onAccent     = Color(hex: 0x12180A)
     static let bgLight      = Color(hex: 0xFCF4F6)   // lavender-blush white
     static let bgDark       = Color(hex: 0x040403)   // palette anchor black
 

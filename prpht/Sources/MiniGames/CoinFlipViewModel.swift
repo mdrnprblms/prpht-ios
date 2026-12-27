@@ -8,6 +8,7 @@
 
 import Foundation
 import SwiftUI
+import UIKit
 
 @MainActor
 final class CoinFlipViewModel: ObservableObject {
@@ -99,12 +100,15 @@ final class CoinFlipViewModel: ObservableObject {
         phase = .flipping
 
         MGHaptics.thud()
-        withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: spinDuration)) {
+        if UIAccessibility.isReduceMotionEnabled {
             rotation = landingAngle(for: payload.landed)
+        } else {
+            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: spinDuration)) {
+                rotation = landingAngle(for: payload.landed)
+            }
+            scheduleSpinTicks()
+            try? await Task.sleep(nanoseconds: UInt64(spinDuration * 1_000_000_000))
         }
-        scheduleSpinTicks()
-
-        try? await Task.sleep(nanoseconds: UInt64(spinDuration * 1_000_000_000))
 
         bankroll.credit(payload.payout)
         bankroll.record(game: "Coin Flip",

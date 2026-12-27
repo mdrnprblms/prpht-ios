@@ -252,7 +252,7 @@ struct FarkleView: View {
                 if vm.phase == .committing {
                     ProgressView()
                         .progressViewStyle(.circular)
-                        .tint(.white)
+                        .tint(Brand.onAccent)
                         .scaleEffect(0.8)
                 }
                 Text(title)
@@ -260,7 +260,7 @@ struct FarkleView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Brand.onAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(

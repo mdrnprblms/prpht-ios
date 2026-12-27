@@ -63,7 +63,7 @@ struct ChallengePickerOverlay: View {
                                 Text(option.title)
                                     .font(zalando(.bold, 13))
                             }
-                            .foregroundStyle(selected ? .white : Color.primary)
+                            .foregroundStyle(selected ? Brand.onAccent : Color.primary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                             .background(
@@ -277,7 +277,7 @@ struct HeadToHeadOverlay: View {
             } else {
                 ZStack {
                     Circle().fill(Brand.accent(scheme))
-                    Text("Y").font(zalando(.black, 13)).foregroundStyle(.white)
+                    Text("Y").font(zalando(.black, 13)).foregroundStyle(Brand.onAccent)
                 }
                 .frame(width: 30, height: 30)
             }

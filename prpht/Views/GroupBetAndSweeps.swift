@@ -106,7 +106,7 @@ struct NewGroupBetSheet: View {
                         Text("Create group bet")
                             .font(zalando(.bold, 16))
                             .frame(maxWidth: .infinity)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Brand.onAccent)
                     }
                     .listRowBackground(Brand.accent(scheme))
                     .disabled(!canCreate)

@@ -18,6 +18,7 @@ struct FixtureOrbNode: View {
     let expanded: Bool
     @Environment(\.colorScheme) private var scheme
     @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 6) {
@@ -44,6 +45,7 @@ struct FixtureOrbNode: View {
         }
         .onAppear {
             guard isNext else { return }
+            guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
                 pulse = true
             }
@@ -195,7 +197,7 @@ struct ExpandedFixtureCard: View {
                     Button(action: toggleGoing) {
                         Text(p.going.contains("You") ? "You're going" : "I'm in")
                             .font(zalando(.bold, 11))
-                            .foregroundStyle(p.going.contains("You") ? Color.primary : .white)
+                            .foregroundStyle(p.going.contains("You") ? Color.primary : Brand.onAccent)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 9)
                             .background(RoundedRectangle(cornerRadius: 8)

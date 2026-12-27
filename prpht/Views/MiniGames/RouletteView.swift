@@ -44,7 +44,7 @@ struct RouletteView: View {
         .overlay(alignment: .bottom) {
             if vm.showSummary, let result = vm.result {
                 summary(result)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(UIAccessibility.isReduceMotionEnabled ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .overlay(alignment: .top) {
@@ -219,7 +219,7 @@ struct RouletteView: View {
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                    .foregroundStyle(selected ? .white : Color.primary)
+                    .foregroundStyle(selected ? (option == .zero ? Brand.onAccent : .white) : Color.primary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 7)
                     .background {
@@ -272,13 +272,13 @@ struct RouletteView: View {
                 if vm.phase == .committing {
                     ProgressView()
                         .progressViewStyle(.circular)
-                        .tint(.white)
+                        .tint(Brand.onAccent)
                         .scaleEffect(0.8)
                 }
                 Text(vm.actionTitle)
                     .font(zalando(.bold, 17))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Brand.onAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(

@@ -12,6 +12,7 @@
 
 import Foundation
 import SwiftUI
+import UIKit
 
 @MainActor
 final class RouletteViewModel: ObservableObject {
@@ -116,13 +117,17 @@ final class RouletteViewModel: ObservableObject {
         let ballFinal = ballLanding(pocket: payload.pocket, wheelFinal: wheelFinal)
         // One curve for both, so the ball settles into its pocket rather than
         // sliding across the wheel after it has stopped.
-        withAnimation(.timingCurve(0.16, 1, 0.28, 1, duration: spinDuration)) {
+        if UIAccessibility.isReduceMotionEnabled {
             rotation = wheelFinal
             ballAngle = ballFinal
+        } else {
+            withAnimation(.timingCurve(0.16, 1, 0.28, 1, duration: spinDuration)) {
+                rotation = wheelFinal
+                ballAngle = ballFinal
+            }
+            scheduleSpinTicks()
+            try? await Task.sleep(nanoseconds: UInt64(spinDuration * 1_000_000_000))
         }
-        scheduleSpinTicks()
-
-        try? await Task.sleep(nanoseconds: UInt64(spinDuration * 1_000_000_000))
 
         bankroll.credit(payload.payout)
         bankroll.record(game: "Roulette",
