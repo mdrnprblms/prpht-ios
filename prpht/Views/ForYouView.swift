@@ -382,8 +382,9 @@ struct SwipeCard: View {
     @ObservedObject var state: AppState
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var showingInfo = false
 
-    /// At large text sizes the graph gives its room to the selection, which
+    /// At large text sizes the selection gets more lines and may shrink; it
     /// must never truncate.
     private var isLargeText: Bool { typeSize >= .xxLarge }
 
@@ -414,21 +415,41 @@ struct SwipeCard: View {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .padding(.bottom, 14)
 
-            // The old History sheet, inlined: every card carries its own price
-            // history, scrubbable in place.
-            PmHistoryPanel(fixtureId: fixture.id, showsChart: !isLargeText)
-                .padding(.bottom, 16)
+            // Just the match and kickoff here. The price history is a tap
+            // away, which leaves the card to the bet and what it returns.
+            PmHistoryPanel(fixtureId: fixture.id, showsChart: false)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .padding(.bottom, 10)
+
+            Button { showingInfo = true } label: {
+                Label("Odds history", systemImage: "chart.line.uptrend.xyaxis")
+                    .font(zalando(.bold, 12))
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(Capsule().fill(Color.primary.opacity(0.07)))
+                    // A 44pt target around the smaller capsule.
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(SquishButtonStyle())
+            .foregroundStyle(Color.primary)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
 
             Spacer(minLength: 8)
 
             // Headline
             Text(headline.selection?.line ?? headline.text)
-                .font(zalando(.heavy, 30))
-                .lineSpacing(4)
+                .font(zalando(.heavy, 28))
                 .lineLimit(isLargeText ? nil : 4)
                 .minimumScaleFactor(isLargeText ? 0.3 : 0.6)
                 .layoutPriority(1)
                 .padding(.bottom, 10)
+
+            Spacer(minLength: 8)
+
+            if let sel = headline.selection {
+                ReturnHero(amount: sel.odds)
+                    .padding(.bottom, 10)
+            }
 
             if isMarket {
                 // A pill per runner, as on the web's market cards.
@@ -438,68 +459,81 @@ struct SwipeCard: View {
                     }
                 }
                 .padding(.bottom, 14)
-            } else if let sel = headline.selection {
-                stakeLine(sel)
             }
 
             Spacer(minLength: 8)
 
-            // Bottom row: the price on the left, the actions stacked right. The
-            // match, kickoff and league now head the history panel above, so
-            // repeating them here would say everything twice.
-            HStack(alignment: .bottom, spacing: 10) {
-                if let sel = headline.selection {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(fractionalOdds(sel.odds))
-                            .font(zalando(.bold, 22))
-                            .foregroundStyle(Brand.brandText(scheme))
-                        Text("odds")
-                            .font(zalando(.regular, 12))
-                            .foregroundStyle(.secondary)
-                    }
-                    // The price is never cut short.
-                    .lineLimit(1)
-                    .fixedSize()
+            // Bottom row: the price on the left, the actions on the right,
+            // or stacked when large text leaves no room for both.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    oddsLabel
+                    Spacer(minLength: 8)
+                    actionRail
                 }
-
-                Spacer(minLength: 8)
-
-                actionRail
+                VStack(spacing: 10) {
+                    oddsLabel
+                    actionRail
+                }
+                .frame(maxWidth: .infinity)
             }
         }
         .padding(24)
+        .sheet(isPresented: $showingInfo) { infoSheet }
     }
 
-    /// £1 → £x, the return on a pound, sitting under the headline.
-    private func stakeLine(_ sel: Sel) -> some View {
-        HStack(spacing: 6) {
-            Text("£1 →")
-                .font(zalando(.semibold, 19))
-                .foregroundStyle(.secondary)
-            Text(money(sel.odds))
-                .font(zalando(.bold, 19))
-                .foregroundStyle(Brand.winGreen)
+    private var infoSheet: some View {
+        NavigationStack {
+            ScrollView {
+                PmHistoryPanel(fixtureId: fixture.id)
+                    .padding(24)
+            }
+            .navigationTitle("Odds history")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showingInfo = false }
+                        .tint(Brand.winGreen)
+                }
+            }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.4)
-        .padding(.bottom, 14)
+        .presentationDetents([.medium, .large])
     }
 
-    /// Bet, Like, Share. History is no longer a button — the graph it opened is
-    /// on the card itself. Fixed width so the "Placed" label swapping in for
-    /// "£1 bet" cannot shift the column sideways.
+    @ViewBuilder
+    private var oddsLabel: some View {
+        if let sel = headline.selection {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(fractionalOdds(sel.odds))
+                    .font(zalando(.bold, 22))
+                    .foregroundStyle(Brand.brandText(scheme))
+                Text("odds")
+                    .font(zalando(.regular, 12))
+                    .foregroundStyle(.secondary)
+            }
+            // The price is never cut short.
+            .lineLimit(1)
+            .fixedSize()
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        }
+    }
+
+    /// Bet, Like, Share, in a row so the return has the full width above. Fixed
+    /// width so "Placed" swapping in for "£1 bet" cannot shift them sideways.
     private var actionRail: some View {
-        VStack(spacing: 16) {
+        HStack(alignment: .bottom, spacing: 4) {
             if !isMarket, let sel = headline.selection {
                 BetButton(fixture: fixture, sel: sel, state: state, style: .tiktok)
+                    .frame(width: 56)
             }
             RailLabel(systemImage: "heart", caption: "\(fixture.likes)")
+                .frame(width: 56)
             ShareLink(item: shareText) {
                 RailLabel(systemImage: "square.and.arrow.up", caption: "Share")
             }
+            .frame(width: 56)
         }
-        .frame(width: 62)
-        // A fixed-width column, so its captions stop growing before they clip.
+        // Fixed-width slots, so the captions stop growing before they clip.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
@@ -510,6 +544,165 @@ struct SwipeCard: View {
     private var headline: (selection: Sel?, text: String) {
         let i = min(fixture.target, fixture.selections.count - 1)
         return (fixture.selections[i], fixture.match)
+    }
+}
+
+// MARK: - Return, as money
+
+/// What £1 brings back, centred: the figure, then the same sum laid out in
+/// Bank of England note and Royal Mint coin denominations.
+struct ReturnHero: View {
+    let amount: Double
+
+    private var pence: Int { Int((amount * 100).rounded()) }
+    private var figure: String {
+        pence % 100 == 0 ? "£\(pence / 100)" : money(amount)
+    }
+    /// Money you can count. Up to £20 it is all £1 coins; above that, £50
+    /// notes, then £5 notes, then £1 coins. Any pence follow as small change.
+    private var pieces: [Int] {
+        var left = pence, out: [Int] = []
+        let large = pence > 2000 ? [5000, 500] : []
+        for d in large + [100, 50, 20, 10, 5, 2, 1] {
+            while left >= d { out.append(d); left -= d }
+        }
+        return out
+    }
+
+    var body: some View {
+        let notes = pieces.filter { $0 >= 500 }
+        let coins = pieces.filter { $0 < 500 }
+        VStack(spacing: 6) {
+            // The stake is a coin too: (£1) returns.
+            HStack(spacing: 6) {
+                CoinArt(pence: 100, scale: 0.82)
+                Text("returns")
+                    .font(zalando(.semibold, 15))
+                    .foregroundStyle(.secondary)
+            }
+            Text(figure)
+                .font(zalando(.black, 56))
+                .foregroundStyle(Brand.winGreen)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+            VStack(spacing: 4) {
+                rows(notes, perRow: 5)
+                rows(coins, perRow: 10)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("£1 bet returns \(money(amount))")
+    }
+
+    /// Fixed-length rows, so a long run of coins can be counted at a glance.
+    private func rows(_ values: [Int], perRow: Int) -> some View {
+        ForEach(Array(stride(from: 0, to: values.count, by: perRow)), id: \.self) { start in
+            HStack(spacing: 4) {
+                ForEach(start..<min(start + perRow, values.count), id: \.self) { i in
+                    if values[i] >= 500 {
+                        NoteArt(pence: values[i])
+                    } else {
+                        CoinArt(pence: values[i], scale: 0.82)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A flat drawing of a note in roughly the real note's colour — not a copy of it.
+struct NoteArt: View {
+    let pence: Int
+
+    private var colorHex: UInt32 {
+        switch pence {
+        case 500:  return 0x7FCFC4   // £5 turquoise
+        case 1000: return 0xF2B36B   // £10 orange
+        case 2000: return 0xB9A3E3   // £20 purple
+        default:   return 0xEE9C9C   // £50 red
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6).fill(Color(hex: colorHex))
+            RoundedRectangle(cornerRadius: 3)
+                .strokeBorder(Brand.onAccent.opacity(0.35), lineWidth: 1)
+                .padding(4)
+            Text("£\(pence / 100)")
+                .font(.custom(ZFont.black, fixedSize: 15))
+                .foregroundStyle(Brand.onAccent)
+        }
+        .frame(width: 62, height: 36)
+    }
+}
+
+/// A coin: its shape, metal and relative size follow the real one.
+struct CoinArt: View {
+    let pence: Int
+    var scale: CGFloat = 1
+
+    private var size: CGFloat {
+        switch pence {
+        case 200: return 40
+        case 100, 50: return 37
+        case 2: return 36
+        case 10: return 34
+        case 20, 1: return 31
+        default: return 28
+        }
+    }
+    private var metal: Color {
+        switch pence {
+        case 200, 100: return Color(hex: 0xD9B75A)
+        case 2, 1: return Color(hex: 0xD08A5C)
+        default: return Color(hex: 0xC9CDD2)
+        }
+    }
+    private var sides: Int? {
+        switch pence {
+        case 100: return 12
+        case 50, 20: return 7
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            if let sides {
+                CoinPolygon(sides: sides).fill(metal)
+            } else {
+                Circle().fill(metal)
+            }
+            // £1 and £2 are two-tone: a silver centre in a gold ring.
+            if pence >= 100 {
+                Circle().fill(Color(hex: 0xD5D8DC)).padding(5)
+            }
+            Text(pence >= 100 ? "£\(pence / 100)" : "\(pence)p")
+                .font(.custom(ZFont.black, fixedSize: pence >= 100 ? 12 : 10))
+                .foregroundStyle(Brand.onAccent)
+        }
+        .frame(width: size, height: size)
+        .scaleEffect(scale)
+        .frame(width: size * scale, height: size * scale)
+    }
+}
+
+struct CoinPolygon: Shape {
+    let sides: Int
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for i in 0..<sides {
+            let a = Double(i) / Double(sides) * 2 * .pi - .pi / 2
+            let point = CGPoint(x: rect.midX + rect.width / 2 * cos(a),
+                                y: rect.midY + rect.height / 2 * sin(a))
+            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+        return path
     }
 }
 
