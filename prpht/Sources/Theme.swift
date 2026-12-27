@@ -10,12 +10,21 @@ import SwiftUI
 enum Brand {
     static let whiteGrape   = Color(hex: 0xA6BE47)   // Pantone White Grape
     static let darkAccent   = Color(hex: 0x8FB026)   // dark-mode accent
-    static let textBrand    = Color(hex: 0x3E5210)   // light-mode brand text
     static let winGreen     = Color(hex: 0x61AD34)
     static let bgLight      = Color(hex: 0xFCF4F6)   // lavender-blush white
     static let bgDark       = Color(hex: 0x040403)   // palette anchor black
-    static let sageLight    = Color(hex: 0xF4F8E8)
-    static let sageBorder   = Color(hex: 0xDCE8C0)
+
+    // Tokens that only work over one background. They resolve per trait rather
+    // than taking a `scheme` argument, because they are read from a dozen call
+    // sites that would otherwise all have to thread the environment through.
+    /// Brand text/icon colour: deep olive on white, the dark accent on black.
+    static let textBrand    = Color(light: 0x3E5210, dark: 0x8FB026)
+    /// Sage card wash behind brand-tinted panels.
+    static let sageLight    = Color(light: 0xF4F8E8, dark: 0x1A2110)
+    static let sageBorder   = Color(light: 0xDCE8C0, dark: 0x2C3A1B)
+    /// Text printed inside the timeline orbs. Deep olive reads on the lit orb
+    /// in light mode and vanishes into it on black.
+    static let orbInk       = Color(light: 0x3E5210, dark: 0xF0F6DE)
 
     /// Accent that adapts to color scheme, mirroring the web override.
     static func accent(_ scheme: ColorScheme) -> Color {
@@ -28,6 +37,13 @@ enum Brand {
 }
 
 extension Color {
+    /// Light/dark pair resolved by the trait environment.
+    init(light: UInt32, dark: UInt32) {
+        self.init(uiColor: UIColor { traits in
+            UIColor(Color(hex: traits.userInterfaceStyle == .dark ? dark : light))
+        })
+    }
+
     init(hex: UInt32) {
         self.init(
             .sRGB,

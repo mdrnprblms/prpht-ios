@@ -2,8 +2,10 @@
 //  BetslipView.swift
 //  prpht
 //
-//  Traditional betslip page: singles list, stake sliders, accumulator block,
-//  settlement simulation with per-leg WON/LOST marking.
+//  The slip itself: singles list, stake sliders, accumulator block, settlement
+//  simulation with per-leg WON/LOST marking. It is presented as a sheet from
+//  the bar above the nav (see SportsbookView) rather than being a page — the
+//  Betslip page is the sportsbook board.
 //
 
 import SwiftUI
@@ -35,44 +37,65 @@ struct AccountButton: View {
     }
 }
 
-struct BetslipView: View {
+/// The expanded slip. Presented with a detent so it rises from the bottom and
+/// can be flicked back down, like the web demo's translate-y panel.
+struct BetSlipSheet: View {
     @ObservedObject var state: AppState
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Betslip")
-                    .font(zalando(.heavy, 26))
-                Spacer()
-                BalancePill(state: state)
-                AccountButton(state: state)
-                    .padding(.leading, 10)
-            }
-            .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 6)
-
+            header
+            Divider()
             if state.bets.isEmpty {
                 emptyState
             } else {
                 slipList
             }
-
-            if !state.bets.isEmpty || state.settled {
-                placeSection
-            }
+            footer
         }
+        .background(
+            (scheme == .dark ? Color(white: 0.07) : Color.white)
+                .ignoresSafeArea()
+        )
+    }
+
+    /// Brand-green cap; tapping it drops the sheet, as on the web.
+    private var header: some View {
+        Button { state.slipExpanded = false } label: {
+            HStack(spacing: 10) {
+                Text("\(state.bets.count)")
+                    .font(zalando(.black, 13))
+                    .foregroundStyle(Brand.accent(scheme))
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(Color.white))
+                Text("Bet Slip").font(zalando(.bold, 17))
+                Spacer(minLength: 8)
+                Text("\(money(state.totalStake)) · Returns \(money(state.totalReturns))")
+                    .font(zalando(.semibold, 11))
+                    .opacity(0.9)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 14, weight: .bold))
+            }
+            .padding(.horizontal, 16).padding(.vertical, 14)
+            .foregroundStyle(Color.white)
+            .background(Brand.accent(scheme))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var emptyState: some View {
         VStack(spacing: 10) {
             Spacer()
             Image(systemName: "doc.text.magnifyingglass")
-                .font(zalando(.regular, 44))
+                .font(zalando(.regular, 40))
                 .foregroundStyle(.tertiary)
             Text("Your slip is empty")
                 .font(zalando(.semibold, 15))
                 .foregroundStyle(.secondary)
-            Text("Swipe to For You and tap any market.")
+            Text("Tap any price on the board to add it.")
                 .font(zalando(.regular, 13))
                 .foregroundStyle(.tertiary)
             Spacer()
@@ -100,12 +123,12 @@ struct BetslipView: View {
                     AccaBlock(state: state)
                 }
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, 12)
         }
     }
 
-    private var placeSection: some View {
-        VStack(spacing: 6) {
+    private var footer: some View {
+        VStack(spacing: 8) {
             HStack {
                 Text("Total stake").font(zalando(.semibold, 15))
                 Spacer()
@@ -129,12 +152,16 @@ struct BetslipView: View {
                 .padding(.vertical, 14)
                 .background(RoundedRectangle(cornerRadius: 14).fill(Brand.accent(scheme)))
             }
-            .disabled(state.simulating)
+            .disabled(state.simulating || (state.bets.isEmpty && !state.settled))
             .opacity(state.bets.isEmpty && !state.settled ? 0.55 : 1)
 
             settlementFooter
         }
-        .padding(.horizontal, 16).padding(.bottom, 70)
+        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
+        .background(
+            (scheme == .dark ? Color(white: 0.07) : Color.white)
+                .overlay(alignment: .top) { Divider() }
+        )
     }
 
     @ViewBuilder

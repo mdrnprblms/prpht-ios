@@ -23,7 +23,7 @@ struct FixtureOrbNode: View {
         VStack(spacing: 6) {
             orb
             VStack(spacing: 1) {
-                Text(isNext ? "Next up" : cluster.info.time)
+                Text(isNext ? "Next up" : KickoffParser.label(from: cluster.info.time))
                     .font(zalando(.bold, 10))
                     .kerning(1)
                     .textCase(.uppercase)
@@ -63,7 +63,12 @@ struct FixtureOrbNode: View {
 
         let pulseRing = Circle()
             .fill(Brand.accent(scheme).opacity(pulse ? 0.55 : 0.15))
-            .frame(width: pulse ? 78 : 66, height: pulse ? 78 : 66)
+            .frame(width: 66, height: 66)
+            // Scaled rather than resized. The pulse repeats forever and every
+            // page stays mounted, so an animated frame re-runs layout for this
+            // node for as long as the app is open; a transform is handled on
+            // the render side and costs nothing to keep going.
+            .scaleEffect(pulse ? 78.0 / 66.0 : 1)
 
         let ring = Circle()
             .stroke(Brand.accent(scheme), lineWidth: expanded ? 4 : 2)
@@ -84,11 +89,11 @@ struct FixtureOrbNode: View {
         VStack(spacing: 1) {
             Text("\(cluster.bets.count)")
                 .font(zalando(.black, 18))
-                .foregroundStyle(Color(hexString: "#3E5210"))
+                .foregroundStyle(Brand.orbInk)
             Text(cluster.bets.count == 1 ? "BET" : "BETS")
                 .font(zalando(.bold, 8))
                 .kerning(1)
-                .foregroundStyle(Color(hexString: "#3E5210").opacity(0.8))
+                .foregroundStyle(Brand.orbInk.opacity(0.8))
         }
     }
 
@@ -121,6 +126,9 @@ struct ExpandedFixtureCard: View {
     let close: () -> Void
     @Environment(\.colorScheme) private var scheme
     @State private var calendarToast: String? = nil
+    /// Same story as the friends list: a NavigationLink here had no navigation
+    /// container to push into, so the group chat row was inert.
+    @State private var openConvo: Conversation? = nil
 
     var body: some View {
         ZStack {
@@ -128,6 +136,12 @@ struct ExpandedFixtureCard: View {
                 .background(.ultraThinMaterial)
                 .ignoresSafeArea()
                 .onTapGesture(perform: close)
+
+            if let convo = openConvo {
+                ThreadPane(convo: convo, state: state) { openConvo = nil }
+                    .zIndex(2)
+                    .transition(.move(edge: .trailing))
+            }
 
             VStack(alignment: .leading, spacing: 12) {
                 headerRow
@@ -161,7 +175,7 @@ struct ExpandedFixtureCard: View {
                 .font(zalando(.semibold, 10))
                 .foregroundStyle(.secondary)
             Spacer()
-            Text(cluster.info.time)
+            Text(KickoffParser.label(from: cluster.info.time))
                 .font(zalando(.semibold, 10))
                 .foregroundStyle(Brand.textBrand)
         }
@@ -188,10 +202,9 @@ struct ExpandedFixtureCard: View {
                                 .fill(p.going.contains("You") ? Color.primary.opacity(0.12) : Brand.accent(scheme)))
                     }
                     .buttonStyle(SquishButtonStyle())
-                    NavigationLink {
-                        if let convo = state.conversations.first(where: { $0.id == "wp-\(cluster.id)" }) {
-                            ThreadView(convo: convo)
-                        }
+                    Button {
+                        openConvo = state.conversations
+                            .first { $0.id == "wp-\(cluster.id)" }
                     } label: {
                         Text("Group chat")
                             .font(zalando(.bold, 11))
@@ -329,47 +342,93 @@ struct ExpandedFixtureCard: View {
 
 // Parses kickoff strings like "17:30 - Sat 26 Jul" or "16:00 - Tomorrow".
 enum KickoffParser {
+    /// Kickoff labels mix relative days ("Today", "Tonight", "Tomorrow") with
+    /// fixed ones ("Sat 26 Jul") written when the web demo was built. Read
+    /// literally the fixed ones have since fallen into the past, which ran the
+    /// timeline backwards — July fixtures below tonight's. The named dates are
+    /// re-anchored as a block instead: the earliest in the data becomes the day
+    /// after tomorrow and the rest keep their original spacing, which is the
+    /// schedule the demo was written to show.
+    private static let namedAnchorDays = 2
+
+    /// Absolute kickoff, re-anchored. nil when the label parses as neither a
+    /// relative day nor a date.
     static func date(from s: String) -> Date? {
-        // "HH:mm - <rest>"
+        guard let (h, m, rest) = split(s) else { return nil }
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        func clock(_ day: Date) -> Date? {
+            cal.date(bySettingHour: h, minute: m, second: 0, of: day)
+        }
+
+        let label = rest.lowercased()
+        if label.contains("today") || label.contains("tonight") { return clock(today) }
+        if label.contains("tomorrow") {
+            return cal.date(byAdding: .day, value: 1, to: today).flatMap(clock)
+        }
+        guard let raw = namedDate(rest), let earliest = earliestNamed,
+              let offset = cal.dateComponents([.day], from: earliest, to: raw).day,
+              let day = cal.date(byAdding: .day, value: namedAnchorDays + offset, to: today)
+        else { return nil }
+        return clock(day)
+    }
+
+    /// Kickoff as the map shows it: clock time plus the re-anchored day, so an
+    /// orb never contradicts the date rule ruled underneath it. Falls back to
+    /// the raw label when the string parses as neither.
+    static func label(from s: String) -> String {
+        guard let (h, m, _) = split(s), let day = date(from: s) else { return s }
+        let clock = String(format: "%02d:%02d", h, m)
+        let cal = Calendar.current
+        if cal.isDateInToday(day) {
+            // Keep the demo's own word for a late kickoff today.
+            return s.lowercased().contains("tonight") ? "\(clock) - Tonight" : "\(clock) - Today"
+        }
+        if cal.isDateInTomorrow(day) { return "\(clock) - Tomorrow" }
+        return "\(clock) - \(dayStamp.string(from: day))"
+    }
+
+    private static let dayStamp: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB")
+        f.dateFormat = "EEE d MMM"
+        return f
+    }()
+
+    /// Sort key with a single fallback for both operands — mixing .distantPast
+    /// and .distantFuture in the comparator is not a valid ordering and shuffled
+    /// the unparseable rows to the front.
+    static func sortKey(from s: String) -> TimeInterval {
+        date(from: s)?.timeIntervalSinceReferenceDate ?? .greatestFiniteMagnitude
+    }
+
+    /// "HH:mm - <day>"
+    private static func split(_ s: String) -> (h: Int, m: Int, rest: String)? {
         let parts = s.components(separatedBy: " - ")
         guard parts.count == 2 else { return nil }
-        let timeParts = parts[0].components(separatedBy: ":")
-        guard timeParts.count == 2,
-              let h = Int(timeParts[0]), let m = Int(timeParts[1]) else { return nil }
+        let hm = parts[0].components(separatedBy: ":")
+        guard hm.count == 2, let h = Int(hm[0]), let m = Int(hm[1]) else { return nil }
+        return (h, m, parts[1])
+    }
 
-        let cal = Calendar.current
-        var comps = cal.dateComponents([.year, .month, .day], from: Date())
-        comps.hour = h; comps.minute = m
-
-        let day = parts[1].lowercased()
-        if day.contains("tomorrow") {
-            return cal.date(byAdding: .day, value: 1, to: cal.date(from: comps) ?? Date())
-        }
-        if day.contains("today") {
-            return cal.date(from: comps)
-        }
-        // Weekday names like "Sat 26 Jul" — year defaults to 2000, so rebuild
-        // with the current year.
+    /// Raw "EEE d MMM" parse. The year is whatever the formatter defaults to;
+    /// these dates are only ever compared against each other.
+    private static func namedDate(_ rest: String) -> Date? {
         let df = DateFormatter()
         df.locale = Locale(identifier: "en_GB")
         df.dateFormat = "EEE d MMM"
-        if let parsed = df.date(from: parts[1]) {
-            let year = cal.component(.year, from: Date())
-            var parsedComps = cal.dateComponents([.month, .day], from: parsed)
-            parsedComps.year = year
-            // If that date is more than a month in the past, roll forward a year.
-            if let built = cal.date(from: parsedComps),
-               built.timeIntervalSinceNow < -30 * 86400 {
-                parsedComps.year = year + 1
-            }
-            comps.month = parsedComps.month
-            comps.day = parsedComps.day
-            return cal.date(from: comps)
-        }
-        // Relative days like "Tomorrow"/"Today" combined with a weekday name
-        // the parser missed, or bare text — treat unknown as today+1 week so it
-        // sorts after concrete dates but still appears on the map.
-        if day.contains("week") { return cal.date(byAdding: .day, value: 7, to: Date()) }
-        return nil
+        return df.date(from: rest.trimmingCharacters(in: .whitespaces))
     }
+
+    /// Earliest named date across the whole card, the anchor everything else
+    /// is measured from.
+    private static let earliestNamed: Date? = {
+        demoFixtures.compactMap { fx -> Date? in
+            guard let (_, _, rest) = split(fx.time) else { return nil }
+            let label = rest.lowercased()
+            guard !label.contains("today"), !label.contains("tonight"),
+                  !label.contains("tomorrow") else { return nil }
+            return namedDate(rest)
+        }.min()
+    }()
 }

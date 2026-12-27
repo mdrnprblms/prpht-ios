@@ -6,6 +6,27 @@
 //
 
 import SwiftUI
+import PhotosUI
+import AVKit
+import UniformTypeIdentifiers
+
+/// A video pulled out of the photo library. PhotosUI hands over a file it then
+/// cleans up, so the import copies it somewhere this app controls.
+struct PickedMovie: Transferable {
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { movie in
+            SentTransferredFile(movie.url)
+        } importing: { received in
+            let dest = FileManager.default.temporaryDirectory
+                .appendingPathComponent("groupbet-\(UUID().uuidString).mov")
+            try? FileManager.default.removeItem(at: dest)
+            try FileManager.default.copyItem(at: received.file, to: dest)
+            return PickedMovie(url: dest)
+        }
+    }
+}
 
 struct NewGroupBetSheet: View {
     @ObservedObject var state: AppState
@@ -44,6 +65,14 @@ struct NewGroupBetSheet: View {
                     }
                 } header: {
                     Text("Question")
+                }
+
+                Section {
+                    clipRow
+                } header: {
+                    Text("Clip")
+                } footer: {
+                    Text("Attach a video — the shout, the celebration, the reason you think this is a lock.")
                 }
 
                 Section("Invite friends") {
@@ -95,6 +124,65 @@ struct NewGroupBetSheet: View {
         }
         .presentationDetents([.large])
     }
+
+    /// Picker while empty, thumbnail plus a way out once something is attached.
+    @ViewBuilder
+    private var clipRow: some View {
+        if let url = state.newBet.videoURL {
+            HStack(spacing: 12) {
+                ClipThumbnail(url: url)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Video attached").font(zalando(.bold, 14))
+                    Text(url.lastPathComponent)
+                        .font(zalando(.regular, 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                Spacer()
+                Button {
+                    try? FileManager.default.removeItem(at: url)
+                    state.newBet.videoURL = nil
+                    pickedItem = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+            }
+        } else {
+            PhotosPicker(selection: $pickedItem, matching: .videos, photoLibrary: .shared()) {
+                HStack(spacing: 10) {
+                    Image(systemName: "video.badge.plus")
+                        .foregroundStyle(Brand.accent(scheme))
+                    Text(importing ? "Attaching…" : "Attach video")
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    if importing { ProgressView() }
+                }
+            }
+            .disabled(importing)
+            .onChange(of: pickedItem) { item in
+                guard let item else { return }
+                importing = true
+                Task {
+                    // loadTransferable copies the clip out of the library; the
+                    // picker's own file is gone by the time this returns.
+                    let movie = try? await item.loadTransferable(type: PickedMovie.self)
+                    await MainActor.run {
+                        importing = false
+                        if let movie {
+                            state.newBet.videoURL = movie.url
+                        } else {
+                            state.showToast("Could not attach that video")
+                            pickedItem = nil
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @State private var pickedItem: PhotosPickerItem? = nil
+    @State private var importing = false
 
     private var canCreate: Bool {
         state.newBet.customMode
@@ -247,6 +335,14 @@ struct SweepDetail: View {
                 Text("Every £1 goes into the pot and the whole pot goes to the winner. prpht doesn't take a penny – we just run the group chat.")
             }
 
+            if let clip = state.sweepVideos[sweep.id] {
+                Section("Clip") {
+                    VideoPlayer(player: AVPlayer(url: clip))
+                        .frame(height: 190)
+                        .listRowInsets(EdgeInsets())
+                }
+            }
+
             Section("Runners") {
                 if joined {
                     Text("Your pick: \(state.sweepPicks[sweep.id] ?? "")")
@@ -286,5 +382,44 @@ struct LabeledRow: View {
     init(_ label: String, _ value: String) { self.label = label; self.value = value }
     var body: some View {
         HStack { Text(label); Spacer(); Text(value).foregroundStyle(.secondary) }
+    }
+}
+
+
+/// First frame of an attached clip, for the row in the new-group-bet form.
+struct ClipThumbnail: View {
+    let url: URL
+    @State private var image: UIImage? = nil
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.08))
+            if let image {
+                Image(uiImage: image)
+                    .resizable().scaledToFill()
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            } else {
+                Image(systemName: "film").foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 64, height: 42)
+        .clipped()
+        .task {
+            guard image == nil else { return }
+            image = await Self.firstFrame(url)
+        }
+    }
+
+    /// Off the main actor: the generator decodes a frame, which is slow enough
+    /// to stutter the sheet if it runs inline.
+    private static func firstFrame(_ url: URL) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            let gen = AVAssetImageGenerator(asset: AVAsset(url: url))
+            gen.appliesPreferredTrackTransform = true
+            gen.maximumSize = CGSize(width: 256, height: 256)
+            let t = CMTime(seconds: 0.1, preferredTimescale: 600)
+            guard let cg = try? gen.copyCGImage(at: t, actualTime: nil) else { return nil }
+            return UIImage(cgImage: cg)
+        }.value
     }
 }

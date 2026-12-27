@@ -98,6 +98,8 @@ struct NewGroupBetDraft {
     var selectedEvent = 0
     var invitedFriends: Set<String> = []
     var phoneNumbers: [String] = []
+    /// Copy of a clip picked from the photo library, in the temp directory.
+    var videoURL: URL? = nil
 }
 
 // MARK: - App state
@@ -108,6 +110,12 @@ final class AppState: ObservableObject {
     @Published var currentSport = "For You"
     @Published var feed: [Fixture] = []
     @Published var page: FeedPage = .forYou
+    /// Sportsbook board, derived from `feed` once per rebuild. Deriving it in
+    /// the view instead would re-expand every fixture's markets on each redraw.
+    @Published private(set) var board: [SportGroup] = []
+    /// Team/event colour of the card currently in view on For You. The ambient
+    /// blob field eases toward it; nil before the feed has laid out.
+    @Published var focusColorHex: String? = nil
 
     // Betslip
     @Published var bets: [SlipBet] = []
@@ -124,17 +132,36 @@ final class AppState: ObservableObject {
 
     // Social
     @Published var conversations: [Conversation] = conversationsData
+
+    // MARK: Head-to-head games (see HeadToHead.swift)
+
+    /// Challenges played against a friend, newest first.
+    @Published var matches: [GameMatch] = []
+    /// The match currently open in the head-to-head sheet.
+    @Published var openMatch: GameMatch?
+    /// Drives the "pick a friend" panel.
+    @Published var showChallengePicker = false
+    /// Game the panel opens on, when it was reached from a game card. nil when
+    /// reached from Messages, where the game is picked in the panel too.
+    @Published var invitingGame: MiniGame?
     @Published var sweepstakes: [Sweepstake] = sweepstakesSeed
     @Published var joinedSweeps: Set<String> = []
     @Published var sweepPicks: [String: String] = [:]   // sweepId -> runner
 
     // New group bet sheet
     @Published var showNewGroupBet = false
+    /// Clips attached to group bets, by sweep id. Kept here rather than on
+    /// Sweepstake, which lives in the generated DemoData.
+    @Published var sweepVideos: [String: URL] = [:]
     @Published var newBet = NewGroupBetDraft()
 
     private var toastTask: Task<Void, Never>? = nil
 
     struct SettlementNote { let net: Double; let returned: Double }
+
+    /// The slip bar rides above the nav on the Betslip page only, matching the
+    /// web demo, and stays up after settling so the result is readable.
+    var slipBarVisible: Bool { page == .betslip && (!bets.isEmpty || settled) }
 
     init() {
         rebuildFeed()
@@ -178,6 +205,7 @@ final class AppState: ObservableObject {
             out.insert(contentsOf: folded, at: indexForInsert(sportCount: fyIdx))
         }
         feed = out
+        board = sportsbookGroups(from: out, sport: nil)
     }
 
     private func indexForInsert(sportCount: Int) -> Int {
@@ -352,9 +380,11 @@ final class AppState: ObservableObject {
 
     // MARK: Conversations
 
-    func lastLine(_ c: Conversation) -> String {
-        guard let m = c.msgs.last else { return "" }
-        return m.kindBet ? "🎯 \(m.line)" : m.text
+    /// Preview of a thread's last message. The bet flag is returned rather than
+    /// baked into the string so the row can mark it with a symbol.
+    func lastLine(_ c: Conversation) -> (text: String, isBet: Bool) {
+        guard let m = c.msgs.last else { return ("", false) }
+        return m.kindBet ? (m.line, true) : (m.text, false)
     }
 
     // MARK: Group bets
@@ -382,9 +412,12 @@ final class AppState: ObservableObject {
                                       runners: runners.isEmpty ? ["TBD"] : runners,
                                       entrants: entrants, status: "open"), at: 0)
         let count = newBet.invitedFriends.count + newBet.phoneNumbers.count
+        let clip = newBet.videoURL
+        if let clip { sweepVideos[id] = clip }
         newBet = NewGroupBetDraft()
         showNewGroupBet = false
-        showToast("Group bet created · \(count) invited")
+        showToast("Group bet created · \(count) invited"
+                  + (clip == nil ? "" : " · clip attached"))
     }
 }
 

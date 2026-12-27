@@ -14,6 +14,7 @@ struct AccountSheet: View {
     @ObservedObject var state: AppState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    @AppStorage(appearanceStorageKey) private var appearance: AppearanceMode = .system
 
     var body: some View {
         NavigationStack {
@@ -47,6 +48,19 @@ struct AccountSheet: View {
                         stat("Win rate", state.winRate)
                     }
                     .frame(height: 44)
+                }
+
+                Section("Appearance") {
+                    // Segmented, so the three options read as one switch. Text
+                    // rather than Label: a segmented control shows one or the
+                    // other, and the words are clearer at this size.
+                    Picker("Theme", selection: $appearance) {
+                        ForEach(AppearanceMode.allCases) { mode in
+                            Text(mode.label).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
 
                 Section("Group bets") {
@@ -172,51 +186,53 @@ let pmColors: [Color] = [
     Color(hexString: "#D946EF")
 ]
 
-struct PmGraphSheet: View {
+/// The price history, inlined on every For You card rather than hidden behind
+/// a button: match, kickoff and league, the scrubbable chart and the per-runner
+/// legend — the whole of what the old History sheet showed.
+struct PmHistoryPanel: View {
     let fixtureId: String
     @State private var pos: Int = 89
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let data = pmHistory(fixtureId: fixtureId)
         let series = data.series
         let n = series.first?.count ?? 1
 
-        return NavigationStack {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(data.fixture.match).font(zalando(.black, 20))
-                Text("\(data.fixture.time) · \(data.fixture.league)")
-                    .font(zalando(.regular, 12)).foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 7) {
+            Text(data.fixture.match)
+                .font(zalando(.black, 15))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text("\(KickoffParser.label(from: data.fixture.time)) · \(data.fixture.league)")
+                .font(zalando(.regular, 11))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
 
-                ChartCanvas(series: series, pos: Binding(get: { min(pos, n-1) }, set: { pos = $0 }))
-                    .aspectRatio(16/9, contentMode: .fit)
+            if !series.isEmpty {
+                ChartCanvas(series: series,
+                            pos: Binding(get: { min(pos, n - 1) }, set: { pos = $0 }))
+                    .frame(height: 96)
 
-                legend(selections: pmHistory(fixtureId: fixtureId).fixture.selections, series: series)
-                Spacer()
-            }
-            .padding(16)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Done") { dismiss() }.foregroundStyle(Brand.textBrand)
-                }
+                legend(selections: data.fixture.selections, series: series)
             }
         }
-        .presentationDetents([.large])
     }
 
     @ViewBuilder
     private func legend(selections: [Sel], series: [[PmPoint]]) -> some View {
         let p = min(pos, (series.first?.count ?? 1) - 1)
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             ForEach(Array(selections.enumerated()), id: \.offset) { si, sel in
-                HStack {
-                    Circle().fill(pmColors[si % pmColors.count]).frame(width: 10, height: 10)
-                    Text(sel.name).font(zalando(.semibold, 12)).lineLimit(1)
-                    Spacer()
-                    Text("\(Int((series[si][min(p, series[si].count-1)].p) * 100))%")
-                        .font(zalando(.black, 13))
-                        .foregroundStyle(pmColors[si % pmColors.count])
+                if si < series.count {
+                    HStack(spacing: 7) {
+                        Circle().fill(pmColors[si % pmColors.count]).frame(width: 8, height: 8)
+                        Text(sel.name).font(zalando(.semibold, 11)).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Text("\(Int((series[si][min(p, series[si].count - 1)].p) * 100))%")
+                            .font(zalando(.black, 12))
+                            .foregroundStyle(pmColors[si % pmColors.count])
+                    }
                 }
             }
         }
@@ -229,6 +245,12 @@ struct ChartCanvas: View {
     @Binding var pos: Int
 
     var body: some View {
+        GeometryReader { geo in
+            canvas(width: geo.size.width)
+        }
+    }
+
+    private func canvas(width: CGFloat) -> some View {
         Canvas { ctx, size in
             guard !series.isEmpty else { return }
             let n = series[0].count
@@ -265,10 +287,15 @@ struct ChartCanvas: View {
                 ctx.fill(Path(ellipseIn: dot), with: .color(col))
             }
         }
-        .gesture(
+        // Simultaneous, and horizontal-only: the chart now sits inside the
+        // swipe feed, and a plain .gesture here swallowed every vertical drag
+        // that happened to start on it, so the card would not page.
+        .simultaneousGesture(
             DragGesture(minimumDistance: 0).onChanged { g in
-                let frac = max(0, min(1, g.location.x / max(1, UIScreen.main.bounds.width)))
-                pos = Int((frac * CGFloat(series.first?.count ?? 1 - 1)).rounded())
+                guard abs(g.translation.width) >= abs(g.translation.height) else { return }
+                let last = max(0, (series.first?.count ?? 1) - 1)
+                let frac = max(0, min(1, g.location.x / max(1, width)))
+                pos = Int((frac * CGFloat(last)).rounded())
             }
         )
         .background(Color.primary.opacity(0.04))
@@ -281,7 +308,10 @@ struct ChartCanvas: View {
 
 struct ThreadView: View {
     let convo: Conversation
-    @ObservedObject var state = AppStateHolder.shared.state
+    /// Passed in rather than fetched from a shared holder: the holder built a
+    /// second AppState, so a bet copied out of a thread landed in a slip that
+    /// nothing on screen was showing.
+    @ObservedObject var state: AppState
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -361,10 +391,4 @@ struct BetBubble: View {
     }
 }
 
-/// Tiny holder so thread views can observe the same AppState instance.
-@MainActor
-enum AppStateHolder {
-    static var shared = Shared()
-    @MainActor
-    struct Shared { let state = AppState() }
-}
+

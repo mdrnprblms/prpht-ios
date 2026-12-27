@@ -41,7 +41,7 @@ let partyVenues = ["The Crown & Anchor", "Mine – big telly",
 extension FriendBet {
     static func runInClusters() -> [FixtureCluster] {
         var byMatch: [String: [FriendBet]] = [:]
-        for b in friendsFeedData { byMatch[b.matchId, default: []].append(b) }
+        for b in allFriendBets { byMatch[b.matchId, default: []].append(b) }
 
         let fixtures = demoFixtures.filter { $0.sport != "For You" && !marketSports.contains($0.sport) }
         var out: [FixtureCluster] = []
@@ -57,7 +57,7 @@ extension FriendBet {
             out.append(FixtureCluster(id: id, info: fx, match: matchName, bets: bets))
         }
 
-        for b in friendsFeedData where !seenMatches.contains(b.matchId) {
+        for b in allFriendBets where !seenMatches.contains(b.matchId) {
             seenMatches.insert(b.matchId)
             push(b.matchId, statelessFixture(b.matchId), byMatch[b.matchId] ?? [])
         }
@@ -65,9 +65,10 @@ extension FriendBet {
             seenMatches.insert(fx.id)
             push(fx.id, fx, [])
         }
-        // Chronological order: soonest kickoff first (bottom of the map).
-        return out.sorted { KickoffParser.date(from: $0.info.time) ?? .distantPast
-                              < KickoffParser.date(from: $1.info.time) ?? .distantFuture }
+        // Chronological: soonest kickoff first, which the map draws at the
+        // bottom and climbs from.
+        return out.sorted { KickoffParser.sortKey(from: $0.info.time)
+                              < KickoffParser.sortKey(from: $1.info.time) }
     }
 }
 
@@ -83,43 +84,51 @@ struct FixturesTimelineView: View {
     @State private var watchParties: [String: WatchParty] = [:]
     @Environment(\.colorScheme) private var scheme
 
-    private let spacing: CGFloat = 172
-    private let padBottom: CGFloat = 96
-    private let padTop: CGFloat = 84
-    private let amplitude: CGFloat = 25   // % either side of centre
-
     private var clusters: [FixtureCluster] { FriendBet.runInClusters() }
 
-    private func nodeX(_ i: Int, width: CGFloat) -> CGFloat {
-        width * (0.5 + amplitude / 100 * sin(Double(i) * 1.05 + 0.5))
+    private let bottomAnchor = "run-in-foot"
+    @State private var didAnchor = false
+
+    /// Jump to the foot of the map without animating — the user should find the
+    /// page already there rather than watch it travel.
+    private func anchorToNextUp(_ proxy: ScrollViewProxy) {
+        func jump() { proxy.scrollTo(bottomAnchor, anchor: .bottom) }
+        jump()
+        // Second pass after layout: the map's width comes from a GeometryReader
+        // and the first pass can run against a half-built content size.
+        DispatchQueue.main.async(execute: jump)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            jump()
+            if state.page == .fixtures { didAnchor = true }
+        }
     }
 
     var body: some View {
+        // No header at all: the map is the page, and the nav bar names it. The
+        // scroll view sits flush against the top safe area, so the map runs on
+        // up under the status bar, which is the look we want here.
         VStack(spacing: 0) {
-            HStack {
-                Text("Fixtures").font(zalando(.heavy, 26))
-                Spacer()
-                BalancePill(state: state)
-                AccountButton(state: state).padding(.leading, 10)
-            }
-            .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
-
-            headerBar
-
             ScrollViewReader { proxy in
                 ScrollView {
-                    TimelineMap(clusters: clusters, watchParties: watchParties,
-                                expanded: $expanded)
-                        .padding(.bottom, 70)
-                }
-                .onAppear {
-                    // Start at the bottom — the next fixture up. Delay a tick so
-                    // the ScrollView has laid out the map before scrolling.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                        if let first = clusters.first {
-                            withAnimation { proxy.scrollTo(first.id, anchor: .center) }
-                        }
+                    VStack(spacing: 0) {
+                        TimelineMap(clusters: clusters, watchParties: watchParties,
+                                    expanded: $expanded)
+                        footerHint
                     }
+                    .padding(.bottom, 70)
+                    // Anchor target. Scrolling to the first cluster's own id
+                    // lands it mid-screen; the page should open on the foot of
+                    // the map, with the week stacked above it.
+                    .overlay(alignment: .bottom) {
+                        Color.clear.frame(height: 1).id(bottomAnchor)
+                    }
+                }
+                .onAppear { anchorToNextUp(proxy) }
+                // The page is mounted from launch behind the others, so its
+                // onAppear can fire before the map has a height. Re-anchor the
+                // first time it is actually opened, then leave the scroll alone.
+                .onChange(of: state.page) { page in
+                    if page == .fixtures && !didAnchor { anchorToNextUp(proxy) }
                 }
             }
         }
@@ -138,96 +147,18 @@ struct FixturesTimelineView: View {
         }
     }
 
-    private var headerBar: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("The run-in").font(zalando(.bold, 14))
-                Text("Next up at the bottom · climb as the week goes on")
-                    .font(zalando(.regular, 10)).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button {
-                state.showNewGroupBet = true
-            } label: {
-                Text("Group bets")
-                    .font(zalando(.bold, 11))
-                    .foregroundStyle(Brand.textBrand)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Brand.whiteGrape))
-            }
-            .buttonStyle(SquishButtonStyle())
+    /// Sits under the foot of the map, which is where the page opens, and
+    /// explains the (+) in the nav bar.
+    private var footerHint: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "plus.circle")
+                .font(.system(size: 11, weight: .bold))
+            Text("Add a custom bet to create a private event")
+                .font(zalando(.semibold, 11))
         }
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .background((scheme == .dark ? Color.black.opacity(0.55) : Color.white.opacity(0.85)))
-    }
-
-    // The snaking pathway behind the orbs.
-    private var pathLayer: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            Path { p in
-                let pts = clusters.enumerated().map { (i, c) -> CGPoint in
-                    CGPoint(x: nodeX(i, width: w),
-                            y: h - padBottom - CGFloat(i) * spacing)
-                }
-                guard let first = pts.first else { return }
-                p.move(to: first)
-                for (i, pt) in pts.enumerated() where i > 0 {
-                    let prev = pts[i - 1]
-                    let k = spacing * 0.45
-                    p.addCurve(to: pt,
-                               control1: CGPoint(x: prev.x, y: prev.y - k),
-                               control2: CGPoint(x: pt.x, y: pt.y + k))
-                }
-            }
-            .stroke(Brand.accent(scheme).opacity(0.25),
-                    style: StrokeStyle(lineWidth: 6, lineCap: .round))
-            .overlay(
-                // Dashed lime overlay on top of the soft stroke.
-                GeometryReader { _ in EmptyView() }
-            )
-            Path { p in
-                let pts = clusters.enumerated().map { (i, _) -> CGPoint in
-                    CGPoint(x: nodeX(i, width: w),
-                            y: h - padBottom - CGFloat(i) * spacing)
-                }
-                guard let first = pts.first else { return }
-                p.move(to: first)
-                for (i, pt) in pts.enumerated() where i > 0 {
-                    let prev = pts[i - 1]
-                    let k = spacing * 0.45
-                    p.addCurve(to: pt,
-                               control1: CGPoint(x: prev.x, y: prev.y - k),
-                               control2: CGPoint(x: pt.x, y: pt.y + k))
-                }
-            }
-            .stroke(Brand.accent(scheme),
-                    style: StrokeStyle(lineWidth: 2, lineCap: .round,
-                                       dash: [1, 9]))
-            .frame(width: w, height: h)
-        }
-        .ignoresSafeArea()
-    }
-
-    private var nodeLayer: some View {
-        GeometryReader { geo in
-            ForEach(Array(clusters.enumerated()), id: \.element.id) { i, c in
-                FixtureOrbNode(
-                    cluster: c,
-                    isNext: i == clusters.count - 1,
-                    party: watchParties[c.id],
-                    expanded: expanded == c.id
-                )
-                .position(x: nodeX(i, width: geo.size.width),
-                          y: geo.size.height - padBottom - CGFloat(i) * spacing)
-                .onTapGesture {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                        expanded = (expanded == c.id) ? nil : c.id
-                    }
-                }
-            }
-        }
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 4)
     }
 
     private func cluster(_ id: String) -> FixtureCluster? {

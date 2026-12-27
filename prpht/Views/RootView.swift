@@ -2,9 +2,11 @@
 //  RootView.swift
 //  prpht
 //
-//  Four horizontally-paged tabs (For You / Betslip / Fixtures / Friends) with
-//  the persistent bottom bar: four page tabs + centre create button, matching
-//  the web layout. Sheets slide up from the bottom.
+//  Four pages (For You / Betslip / Fixtures / Friends) with the persistent
+//  bottom bar: four page tabs + centre create button, matching the web layout.
+//  Pages are switched by the bar only — there is deliberately no horizontal
+//  swipe, so the vertical drag on the For You feed owns the gesture. Sheets
+//  slide up from the bottom.
 //
 
 import SwiftUI
@@ -15,30 +17,66 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            BlobBackgroundView(teamColor: currentTeamColor)
+            // The betslip sheet stops at 0.85 and leaves the field showing, so
+            // it is deliberately not in here; these two cover it outright.
+            BlobBackgroundView(teamColor: currentTeamColor,
+                               paused: state.openMatch != nil || state.showNewGroupBet)
                 .ignoresSafeArea()
 
-            TabView(selection: Binding(
-                get: { state.page },
-                set: { state.page = $0 }
-            )) {
-                ForYouView(state: state)
-                    .tag(FeedPage.forYou)
-                BetslipView(state: state)
-                    .tag(FeedPage.betslip)
-                FixturesTimelineView(state: state)
-                    .tag(FeedPage.fixtures)
-                FriendsView(state: state)
-                    .tag(FeedPage.friends)
+            // All four stay mounted and are cross-faded rather than rebuilt, so
+            // each page keeps its scroll position and feed index across taps.
+            ZStack {
+                layer(.forYou)   { ForYouView(state: state) }
+                layer(.betslip)  { SportsbookView(state: state) }
+                layer(.fixtures) { FixturesTimelineView(state: state) }
+                layer(.friends)  { FriendsView(state: state) }
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
+            // Attached here rather than to the outer ZStack: two .sheet
+            // modifiers on one view fight over the presentation.
+            .sheet(isPresented: $state.slipExpanded) {
+                BetSlipSheet(state: state)
+                    .presentationDetents([.fraction(0.85)])
+                    .presentationDragIndicator(.hidden)
+            }
 
             VStack(spacing: 0) {
                 Spacer()
+                if state.slipBarVisible {
+                    BetSlipBar(state: state)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
                 PageNavBar(state: state)
             }
+            .zIndex(1)
+            .animation(.spring(response: 0.35, dampingFraction: 0.85), value: state.slipBarVisible)
         }
-        .preferredColorScheme(nil)   // follows system, like the web default
+        // Head-to-head panels. Overlays, not sheets — see the note above the
+        // betslip sheet: a second sheet on this branch never presents.
+        // Both animations sit inside their own overlay rather than on the
+        // chain. Hung off the outer view they applied to everything above them
+        // — the field and all four pages — so opening a match animated the
+        // whole app, and anything else that changed in the same update got
+        // dragged into the spring with it.
+        .overlay {
+            ZStack {
+                if state.showChallengePicker {
+                    ChallengePickerOverlay(state: state)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: state.showChallengePicker)
+            .zIndex(3)
+        }
+        .overlay {
+            ZStack {
+                if let match = state.openMatch {
+                    HeadToHeadOverlay(state: state, match: match)
+                        .transition(.move(edge: .bottom))
+                }
+            }
+            .animation(.spring(response: 0.36, dampingFraction: 0.86), value: state.openMatch?.id)
+            .zIndex(4)
+        }
         .overlay(alignment: .top) {
             if let toast = state.toast {
                 ToastView(text: toast)
@@ -53,11 +91,25 @@ struct RootView: View {
         }
     }
 
+    /// One page of the stack: only the selected one is visible, hit-testable
+    /// and reachable by VoiceOver.
+    @ViewBuilder
+    private func layer<V: View>(_ p: FeedPage, @ViewBuilder _ content: () -> V) -> some View {
+        let active = state.page == p
+        content()
+            .opacity(active ? 1 : 0)
+            .allowsHitTesting(active)
+            .accessibilityHidden(!active)
+            .zIndex(active ? 1 : 0)
+    }
+
     private var currentTeamColor: Color {
-        // Tint toward the sport strand currently in view (web uses the card
-        // colour of the centred TikTok card; page-level tint is the port).
+        // For You follows the card in view — its team/event colour, the way the
+        // web reads the centred card. The other pages have no single event, so
+        // each keeps a fixed stop from the companion wash.
         switch state.page {
-        case .forYou:   return Brand.whiteGrape
+        case .forYou:
+            return state.focusColorHex.map { Color(hexString: $0) } ?? Brand.whiteGrape
         case .betslip:  return Wash.pacificCyan
         case .fixtures: return Wash.graniteGreen
         case .friends:  return Wash.lavenderBlue

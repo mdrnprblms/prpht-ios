@@ -9,83 +9,127 @@
 /* Begin PBXBuildFile section */
 		00D1A2BC71959BE76CA22C3E /* icon-account.svg in Resources */ = {isa = PBXBuildFile; fileRef = 9266AF4A9DD6791D5CDB4C63 /* icon-account.svg */; };
 		07AF9D942221028BD75203B9 /* icon-love-island.svg in Resources */ = {isa = PBXBuildFile; fileRef = 5F2ED5D377E0BBD9EFE87B10 /* icon-love-island.svg */; };
+		0B682926E7661B029DB16A9F /* FarkleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BC3FB77B788BCAFAB3A3AFC /* FarkleView.swift */; };
 		0C20EFE83B4396DC08E6B9FB /* prphtApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67050045713F8428EEE168AF /* prphtApp.swift */; };
 		0C853D678DCBDFC82D0FF9E8 /* icon-football.svg in Resources */ = {isa = PBXBuildFile; fileRef = E9D9290B4B5F3B8976B13E9A /* icon-football.svg */; };
 		0FFE2531CA534E9ABA94FB20 /* icon-cricket.svg in Resources */ = {isa = PBXBuildFile; fileRef = 9A1DA39C0262BF155C88080D /* icon-cricket.svg */; };
+		16A6894476D2137B30A0024C /* FarkleViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4A5D5FC1CC40AF7CD902CF5 /* FarkleViewModel.swift */; };
+		2066E967F533EDCD68095F4D /* RouletteViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F44FBABA3F158F58CAB6267 /* RouletteViewModel.swift */; };
 		21390A3C0213CB05B1B511A1 /* BetslipView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 151DEB5C0FCB6E341CCAB698 /* BetslipView.swift */; };
 		21CBD0CA98E20E321139812C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D5DCD0622D473C9AAC43D547 /* Assets.xcassets */; };
+		25ABD5D33BA24F8452CD3E65 /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 465272463F2A880AE91C8A54 /* Appearance.swift */; };
+		2BBDF4B13AEBE1A0B1B095E7 /* HeadToHeadViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDC953C14BF3F458733C8DA7 /* HeadToHeadViews.swift */; };
+		2C4C49601CB092EBD75ECF68 /* MockRGSService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE378727EC3D6C176CEA3CA9 /* MockRGSService.swift */; };
 		2D1A32257F96B0DB104D3C06 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D373199C75ABE4FD330CDE5 /* RootView.swift */; };
+		3348ED9375138F37F11D2B25 /* CrashGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 627054752D5F866D86790925 /* CrashGameView.swift */; };
 		35F0DB497AAE80B192C4E852 /* GroupBetAndSweeps.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5F63AC6077953CDD4382DCF /* GroupBetAndSweeps.swift */; };
+		363975FAE837FC59A01DD9C6 /* BlackjackViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AD04550838ABDC4852439E6 /* BlackjackViewModel.swift */; };
 		38A7CBA76F49A0B839959BFF /* icon-basketball.svg in Resources */ = {isa = PBXBuildFile; fileRef = BEF49F0D1D459A6E9F046771 /* icon-basketball.svg */; };
 		3EA2DF39B5DECD394AD16A28 /* Sheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56859B64931E9758ED8412CB /* Sheets.swift */; };
+		4244EFFEBA5EEDF05902E53F /* CoinFlipView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3D6EEB70B8529753A5C70D3 /* CoinFlipView.swift */; };
 		45B6FE66D81E7AADF7A74A06 /* icon-share.svg in Resources */ = {isa = PBXBuildFile; fileRef = 26F0A4991DEAE17A93ACF8C0 /* icon-share.svg */; };
+		4A674FB07552B9FE85D84CB5 /* GameBankroll.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DF7BF5ED4816F23BCB8FF88 /* GameBankroll.swift */; };
 		4BFCF2012EB2BF6F2FEE0764 /* dp-priya.jpg in Resources */ = {isa = PBXBuildFile; fileRef = B911EF73CBCE801365EA0EEE /* dp-priya.jpg */; };
+		4C3ADE5CD79CDE1B80AE0AF7 /* SportsbookView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204E13CF4A813B4550588606 /* SportsbookView.swift */; };
 		538A2023A422B73515DBA372 /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8758B94A2069D8840BF661 /* DemoData.swift */; };
+		570A6EDE10CFFFE4A24E7258 /* DisplayLinkDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28B2C5D37E820A56415C3765 /* DisplayLinkDriver.swift */; };
+		58DE13AC490A412714E8225B /* RouletteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E889780C11F5C140A5718D7B /* RouletteView.swift */; };
 		5BAAD57A12A04635AAE6F0DF /* ZalandoSansExpanded-2.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F4744FCB4B019815E4A699FA /* ZalandoSansExpanded-2.ttf */; };
 		5C802BDE027331A61F9D3AFA /* dp-simon.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 70A3149F4EEC000C144212EF /* dp-simon.jpg */; };
+		5FAEDBAA443713D6DDFD94C8 /* BlackjackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91A6FB794963A67288D09956 /* BlackjackView.swift */; };
 		63F1AD9496EC80A152FDA925 /* circle.svg in Resources */ = {isa = PBXBuildFile; fileRef = 118B5F7C116CDB2820E1C77B /* circle.svg */; };
 		661735A6A8F5B24B0EC7FB24 /* FixturesTimelineNodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 198F1BE366018657F41FB85F /* FixturesTimelineNodes.swift */; };
 		668957C111343472908C1908 /* icon-tennis.svg in Resources */ = {isa = PBXBuildFile; fileRef = 3D675B7FC647BEFC136EF698 /* icon-tennis.svg */; };
 		68E8C1303EEA8117F24FB83A /* icon-like.svg in Resources */ = {isa = PBXBuildFile; fileRef = E55A4C5CE9680AEA468F6A3B /* icon-like.svg */; };
 		805634E7E61BE6627B8B74D5 /* ZalandoSansExpanded-3.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 137A945255D3B1A5446F1997 /* ZalandoSansExpanded-3.ttf */; };
 		822E0EBBE33F42DE023388ED /* ForYouView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47CAC5CA42EE8EF1552B5F81 /* ForYouView.swift */; };
+		8292142C450D757E9BB5F9B4 /* CoinFlipViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF629DBE073FF456A7AA1DAC /* CoinFlipViewModel.swift */; };
 		82D4161A114BF1118AB4D9E8 /* icon-racing.svg in Resources */ = {isa = PBXBuildFile; fileRef = 6EA5C38BB1A8617BE4C6F4C9 /* icon-racing.svg */; };
 		878086BDBEA123FC9C5D3950 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B184187C3050F6473C080F68 /* Theme.swift */; };
+		8A77A6B99E694ADF2327A62E /* FarkleRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37445A33C44F58DCE99B7B6 /* FarkleRules.swift */; };
 		8BCBFB55B4A1356E5861A470 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D3BCB337E22E7B34546DFB0 /* AppState.swift */; };
 		91977D002EC955D4992CD20A /* logo.svg in Resources */ = {isa = PBXBuildFile; fileRef = 639D0F9ED991FF30470D6260 /* logo.svg */; };
+		9EE19708DAE819EC3DB7E249 /* HeadToHead.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5632F597F4D4A4740AC3CC64 /* HeadToHead.swift */; };
+		A383CB1D2EDF439C7C4EF7B0 /* CrashGameViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DA31076633DDF978FB4886A /* CrashGameViewModel.swift */; };
 		A59998663C10240C23F48959 /* TimelineMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DF406AED5BA4D16656FC82B /* TimelineMap.swift */; };
 		A6EFEEDFC29000C2382FB3B2 /* dp-dee.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 82CF1A763ED081C751FFE429 /* dp-dee.jpg */; };
 		A73F6788997E2E05D53F4879 /* BlobBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55C9FEE0209AFA128BDCEF12 /* BlobBackground.swift */; };
 		B8BB127AF237C4E1374AAFD0 /* icon-markets.png in Resources */ = {isa = PBXBuildFile; fileRef = 020D06C3D48329BBF02B427B /* icon-markets.png */; };
 		BC4C8DFFE0F94FB6450E8489 /* ZalandoSansExpanded-1.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 03E6FB8F5C2DB6EF76ADDC30 /* ZalandoSansExpanded-1.ttf */; };
 		C14EC08944FB99886F985F78 /* dp-marcus.jpg in Resources */ = {isa = PBXBuildFile; fileRef = AC809B3C0FD4129303953A1D /* dp-marcus.jpg */; };
+		CA43D1CABB3838F7ED20D05F /* Sportsbook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2AE079DBE37436537D3FA9 /* Sportsbook.swift */; };
 		CAEC7086BBE9EC0345917361 /* icon-bet.svg in Resources */ = {isa = PBXBuildFile; fileRef = 9E91FD8ADC64DD837E57A0EA /* icon-bet.svg */; };
 		CE2E7B257D33C682CD0EF4B5 /* AvatarAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3B7C2A7EE8DC161F8B7FC8 /* AvatarAssets.swift */; };
 		D66842C968FC1DEDEE77D61A /* icon-tick.svg in Resources */ = {isa = PBXBuildFile; fileRef = 068B992E9AFF6C3BDBCCA2F6 /* icon-tick.svg */; };
 		D772F2D2A4A45BD3FD9EC483 /* FixturesTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3D123A3A95EC6D52E3E2DA /* FixturesTimeline.swift */; };
 		E1BD59A193422F613EBB3542 /* FixturesFriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 543CA56F081132A97AB4AE42 /* FixturesFriendsView.swift */; };
+		E9817A4A0B830A70B62FEBE2 /* MiniGameCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DDDAEA0D4DA025DA5470312 /* MiniGameCard.swift */; };
+		EBAD04B84983058EABE14139 /* FriendsDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECAA7B670080C7A3400D5B02 /* FriendsDemo.swift */; };
+		FD159C8363589A4D7762E8F9 /* MiniGameTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FD383AB8BC738C835F7021 /* MiniGameTheme.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		020D06C3D48329BBF02B427B /* icon-markets.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-markets.png"; sourceTree = "<group>"; };
 		03E6FB8F5C2DB6EF76ADDC30 /* ZalandoSansExpanded-1.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ZalandoSansExpanded-1.ttf"; sourceTree = "<group>"; };
-		068B992E9AFF6C3BDBCCA2F6 /* icon-tick.svg */ = {isa = PBXFileReference; path = "icon-tick.svg"; sourceTree = "<group>"; };
+		068B992E9AFF6C3BDBCCA2F6 /* icon-tick.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "icon-tick.svg"; sourceTree = "<group>"; };
 		0D3B7C2A7EE8DC161F8B7FC8 /* AvatarAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarAssets.swift; sourceTree = "<group>"; };
-		118B5F7C116CDB2820E1C77B /* circle.svg */ = {isa = PBXFileReference; path = circle.svg; sourceTree = "<group>"; };
+		118B5F7C116CDB2820E1C77B /* circle.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = circle.svg; sourceTree = "<group>"; };
 		137A945255D3B1A5446F1997 /* ZalandoSansExpanded-3.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ZalandoSansExpanded-3.ttf"; sourceTree = "<group>"; };
 		151DEB5C0FCB6E341CCAB698 /* BetslipView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BetslipView.swift; sourceTree = "<group>"; };
 		198F1BE366018657F41FB85F /* FixturesTimelineNodes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixturesTimelineNodes.swift; sourceTree = "<group>"; };
 		1D373199C75ABE4FD330CDE5 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		1D3BCB337E22E7B34546DFB0 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
-		26F0A4991DEAE17A93ACF8C0 /* icon-share.svg */ = {isa = PBXFileReference; path = "icon-share.svg"; sourceTree = "<group>"; };
-		3D675B7FC647BEFC136EF698 /* icon-tennis.svg */ = {isa = PBXFileReference; path = "icon-tennis.svg"; sourceTree = "<group>"; };
+		1DDDAEA0D4DA025DA5470312 /* MiniGameCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniGameCard.swift; sourceTree = "<group>"; };
+		1DF7BF5ED4816F23BCB8FF88 /* GameBankroll.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameBankroll.swift; sourceTree = "<group>"; };
+		204E13CF4A813B4550588606 /* SportsbookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportsbookView.swift; sourceTree = "<group>"; };
+		26F0A4991DEAE17A93ACF8C0 /* icon-share.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "icon-share.svg"; sourceTree = "<group>"; };
+		28B2C5D37E820A56415C3765 /* DisplayLinkDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayLinkDriver.swift; sourceTree = "<group>"; };
+		2AD04550838ABDC4852439E6 /* BlackjackViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlackjackViewModel.swift; sourceTree = "<group>"; };
+		2F44FBABA3F158F58CAB6267 /* RouletteViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouletteViewModel.swift; sourceTree = "<group>"; };
+		3D675B7FC647BEFC136EF698 /* icon-tennis.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "icon-tennis.svg"; sourceTree = "<group>"; };
+		3DA31076633DDF978FB4886A /* CrashGameViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashGameViewModel.swift; sourceTree = "<group>"; };
+		465272463F2A880AE91C8A54 /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Appearance.swift; sourceTree = "<group>"; };
 		47CAC5CA42EE8EF1552B5F81 /* ForYouView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForYouView.swift; sourceTree = "<group>"; };
 		543CA56F081132A97AB4AE42 /* FixturesFriendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixturesFriendsView.swift; sourceTree = "<group>"; };
 		55C9FEE0209AFA128BDCEF12 /* BlobBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlobBackground.swift; sourceTree = "<group>"; };
+		5632F597F4D4A4740AC3CC64 /* HeadToHead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadToHead.swift; sourceTree = "<group>"; };
 		56859B64931E9758ED8412CB /* Sheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sheets.swift; sourceTree = "<group>"; };
-		5F2ED5D377E0BBD9EFE87B10 /* icon-love-island.svg */ = {isa = PBXFileReference; path = "icon-love-island.svg"; sourceTree = "<group>"; };
-		639D0F9ED991FF30470D6260 /* logo.svg */ = {isa = PBXFileReference; path = logo.svg; sourceTree = "<group>"; };
+		5F2ED5D377E0BBD9EFE87B10 /* icon-love-island.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "icon-love-island.svg"; sourceTree = "<group>"; };
+		627054752D5F866D86790925 /* CrashGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashGameView.swift; sourceTree = "<group>"; };
+		639D0F9ED991FF30470D6260 /* logo.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = logo.svg; sourceTree = "<group>"; };
 		67050045713F8428EEE168AF /* prphtApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = prphtApp.swift; sourceTree = "<group>"; };
 		6DF406AED5BA4D16656FC82B /* TimelineMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineMap.swift; sourceTree = "<group>"; };
-		6EA5C38BB1A8617BE4C6F4C9 /* icon-racing.svg */ = {isa = PBXFileReference; path = "icon-racing.svg"; sourceTree = "<group>"; };
+		6EA5C38BB1A8617BE4C6F4C9 /* icon-racing.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "icon-racing.svg"; sourceTree = "<group>"; };
 		70A3149F4EEC000C144212EF /* dp-simon.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "dp-simon.jpg"; sourceTree = "<group>"; };
 		7A3D123A3A95EC6D52E3E2DA /* FixturesTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixturesTimeline.swift; sourceTree = "<group>"; };
+		7C2AE079DBE37436537D3FA9 /* Sportsbook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sportsbook.swift; sourceTree = "<group>"; };
 		82CF1A763ED081C751FFE429 /* dp-dee.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "dp-dee.jpg"; sourceTree = "<group>"; };
-		9266AF4A9DD6791D5CDB4C63 /* icon-account.svg */ = {isa = PBXFileReference; path = "icon-account.svg"; sourceTree = "<group>"; };
-		9A1DA39C0262BF155C88080D /* icon-cricket.svg */ = {isa = PBXFileReference; path = "icon-cricket.svg"; sourceTree = "<group>"; };
-		9E91FD8ADC64DD837E57A0EA /* icon-bet.svg */ = {isa = PBXFileReference; path = "icon-bet.svg"; sourceTree = "<group>"; };
+		8BC3FB77B788BCAFAB3A3AFC /* FarkleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FarkleView.swift; sourceTree = "<group>"; };
+		91A6FB794963A67288D09956 /* BlackjackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlackjackView.swift; sourceTree = "<group>"; };
+		9266AF4A9DD6791D5CDB4C63 /* icon-account.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "icon-account.svg"; sourceTree = "<group>"; };
+		9A1DA39C0262BF155C88080D /* icon-cricket.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "icon-cricket.svg"; sourceTree = "<group>"; };
+		9E91FD8ADC64DD837E57A0EA /* icon-bet.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "icon-bet.svg"; sourceTree = "<group>"; };
+		A4A5D5FC1CC40AF7CD902CF5 /* FarkleViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FarkleViewModel.swift; sourceTree = "<group>"; };
 		AC809B3C0FD4129303953A1D /* dp-marcus.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "dp-marcus.jpg"; sourceTree = "<group>"; };
 		B184187C3050F6473C080F68 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		B37445A33C44F58DCE99B7B6 /* FarkleRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FarkleRules.swift; sourceTree = "<group>"; };
 		B911EF73CBCE801365EA0EEE /* dp-priya.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "dp-priya.jpg"; sourceTree = "<group>"; };
-		BEF49F0D1D459A6E9F046771 /* icon-basketball.svg */ = {isa = PBXFileReference; path = "icon-basketball.svg"; sourceTree = "<group>"; };
+		BDC953C14BF3F458733C8DA7 /* HeadToHeadViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadToHeadViews.swift; sourceTree = "<group>"; };
+		BEF49F0D1D459A6E9F046771 /* icon-basketball.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "icon-basketball.svg"; sourceTree = "<group>"; };
 		C5F63AC6077953CDD4382DCF /* GroupBetAndSweeps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupBetAndSweeps.swift; sourceTree = "<group>"; };
 		CD8758B94A2069D8840BF661 /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
 		D5DCD0622D473C9AAC43D547 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		DED62A97C01D29568A12947D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		E55A4C5CE9680AEA468F6A3B /* icon-like.svg */ = {isa = PBXFileReference; path = "icon-like.svg"; sourceTree = "<group>"; };
-		E9D9290B4B5F3B8976B13E9A /* icon-football.svg */ = {isa = PBXFileReference; path = "icon-football.svg"; sourceTree = "<group>"; };
+		E1FD383AB8BC738C835F7021 /* MiniGameTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniGameTheme.swift; sourceTree = "<group>"; };
+		E3D6EEB70B8529753A5C70D3 /* CoinFlipView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoinFlipView.swift; sourceTree = "<group>"; };
+		E55A4C5CE9680AEA468F6A3B /* icon-like.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "icon-like.svg"; sourceTree = "<group>"; };
+		E889780C11F5C140A5718D7B /* RouletteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouletteView.swift; sourceTree = "<group>"; };
+		E9D9290B4B5F3B8976B13E9A /* icon-football.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "icon-football.svg"; sourceTree = "<group>"; };
+		ECAA7B670080C7A3400D5B02 /* FriendsDemo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FriendsDemo.swift; sourceTree = "<group>"; };
 		F4744FCB4B019815E4A699FA /* ZalandoSansExpanded-2.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ZalandoSansExpanded-2.ttf"; sourceTree = "<group>"; };
-		F5F3FF2768E9E10024D3D73A /* prpht.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = prpht.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F5F3FF2768E9E10024D3D73A /* prpht.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = prpht.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FE378727EC3D6C176CEA3CA9 /* MockRGSService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockRGSService.swift; sourceTree = "<group>"; };
+		FF629DBE073FF456A7AA1DAC /* CoinFlipViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoinFlipViewModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -113,7 +157,9 @@
 				C5F63AC6077953CDD4382DCF /* GroupBetAndSweeps.swift */,
 				1D373199C75ABE4FD330CDE5 /* RootView.swift */,
 				56859B64931E9758ED8412CB /* Sheets.swift */,
+				204E13CF4A813B4550588606 /* SportsbookView.swift */,
 				6DF406AED5BA4D16656FC82B /* TimelineMap.swift */,
+				F66801BCF1417A351D9061F2 /* MiniGames */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -137,14 +183,36 @@
 			path = Resources;
 			sourceTree = "<group>";
 		};
+		500593CCB965FE6AF83015A8 /* MiniGames */ = {
+			isa = PBXGroup;
+			children = (
+				2AD04550838ABDC4852439E6 /* BlackjackViewModel.swift */,
+				FF629DBE073FF456A7AA1DAC /* CoinFlipViewModel.swift */,
+				3DA31076633DDF978FB4886A /* CrashGameViewModel.swift */,
+				28B2C5D37E820A56415C3765 /* DisplayLinkDriver.swift */,
+				B37445A33C44F58DCE99B7B6 /* FarkleRules.swift */,
+				A4A5D5FC1CC40AF7CD902CF5 /* FarkleViewModel.swift */,
+				1DF7BF5ED4816F23BCB8FF88 /* GameBankroll.swift */,
+				5632F597F4D4A4740AC3CC64 /* HeadToHead.swift */,
+				E1FD383AB8BC738C835F7021 /* MiniGameTheme.swift */,
+				FE378727EC3D6C176CEA3CA9 /* MockRGSService.swift */,
+				2F44FBABA3F158F58CAB6267 /* RouletteViewModel.swift */,
+			);
+			path = MiniGames;
+			sourceTree = "<group>";
+		};
 		5CA1E55213269D574A925466 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				465272463F2A880AE91C8A54 /* Appearance.swift */,
 				1D3BCB337E22E7B34546DFB0 /* AppState.swift */,
 				0D3B7C2A7EE8DC161F8B7FC8 /* AvatarAssets.swift */,
 				55C9FEE0209AFA128BDCEF12 /* BlobBackground.swift */,
 				CD8758B94A2069D8840BF661 /* DemoData.swift */,
+				ECAA7B670080C7A3400D5B02 /* FriendsDemo.swift */,
+				7C2AE079DBE37436537D3FA9 /* Sportsbook.swift */,
 				B184187C3050F6473C080F68 /* Theme.swift */,
+				500593CCB965FE6AF83015A8 /* MiniGames */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -182,6 +250,20 @@
 			path = "web-assets";
 			sourceTree = "<group>";
 		};
+		F66801BCF1417A351D9061F2 /* MiniGames */ = {
+			isa = PBXGroup;
+			children = (
+				91A6FB794963A67288D09956 /* BlackjackView.swift */,
+				E3D6EEB70B8529753A5C70D3 /* CoinFlipView.swift */,
+				627054752D5F866D86790925 /* CrashGameView.swift */,
+				8BC3FB77B788BCAFAB3A3AFC /* FarkleView.swift */,
+				BDC953C14BF3F458733C8DA7 /* HeadToHeadViews.swift */,
+				1DDDAEA0D4DA025DA5470312 /* MiniGameCard.swift */,
+				E889780C11F5C140A5718D7B /* RouletteView.swift */,
+			);
+			path = MiniGames;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -210,9 +292,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
-				TargetAttributes = {
-				};
+				LastUpgradeCheck = 2660;
 			};
 			buildConfigurationList = 4504E77C0F93A635ECFE5663 /* Build configuration list for PBXProject "prpht" */;
 			developmentRegion = en;
@@ -271,17 +351,39 @@
 			buildActionMask = 2147483647;
 			files = (
 				8BCBFB55B4A1356E5861A470 /* AppState.swift in Sources */,
+				25ABD5D33BA24F8452CD3E65 /* Appearance.swift in Sources */,
 				CE2E7B257D33C682CD0EF4B5 /* AvatarAssets.swift in Sources */,
 				21390A3C0213CB05B1B511A1 /* BetslipView.swift in Sources */,
+				5FAEDBAA443713D6DDFD94C8 /* BlackjackView.swift in Sources */,
+				363975FAE837FC59A01DD9C6 /* BlackjackViewModel.swift in Sources */,
 				A73F6788997E2E05D53F4879 /* BlobBackground.swift in Sources */,
+				4244EFFEBA5EEDF05902E53F /* CoinFlipView.swift in Sources */,
+				8292142C450D757E9BB5F9B4 /* CoinFlipViewModel.swift in Sources */,
+				3348ED9375138F37F11D2B25 /* CrashGameView.swift in Sources */,
+				A383CB1D2EDF439C7C4EF7B0 /* CrashGameViewModel.swift in Sources */,
 				538A2023A422B73515DBA372 /* DemoData.swift in Sources */,
+				570A6EDE10CFFFE4A24E7258 /* DisplayLinkDriver.swift in Sources */,
+				8A77A6B99E694ADF2327A62E /* FarkleRules.swift in Sources */,
+				0B682926E7661B029DB16A9F /* FarkleView.swift in Sources */,
+				16A6894476D2137B30A0024C /* FarkleViewModel.swift in Sources */,
 				E1BD59A193422F613EBB3542 /* FixturesFriendsView.swift in Sources */,
 				D772F2D2A4A45BD3FD9EC483 /* FixturesTimeline.swift in Sources */,
 				661735A6A8F5B24B0EC7FB24 /* FixturesTimelineNodes.swift in Sources */,
 				822E0EBBE33F42DE023388ED /* ForYouView.swift in Sources */,
+				EBAD04B84983058EABE14139 /* FriendsDemo.swift in Sources */,
+				4A674FB07552B9FE85D84CB5 /* GameBankroll.swift in Sources */,
 				35F0DB497AAE80B192C4E852 /* GroupBetAndSweeps.swift in Sources */,
+				9EE19708DAE819EC3DB7E249 /* HeadToHead.swift in Sources */,
+				2BBDF4B13AEBE1A0B1B095E7 /* HeadToHeadViews.swift in Sources */,
+				E9817A4A0B830A70B62FEBE2 /* MiniGameCard.swift in Sources */,
+				FD159C8363589A4D7762E8F9 /* MiniGameTheme.swift in Sources */,
+				2C4C49601CB092EBD75ECF68 /* MockRGSService.swift in Sources */,
 				2D1A32257F96B0DB104D3C06 /* RootView.swift in Sources */,
+				58DE13AC490A412714E8225B /* RouletteView.swift in Sources */,
+				2066E967F533EDCD68095F4D /* RouletteViewModel.swift in Sources */,
 				3EA2DF39B5DECD394AD16A28 /* Sheets.swift in Sources */,
+				CA43D1CABB3838F7ED20D05F /* Sportsbook.swift in Sources */,
+				4C3ADE5CD79CDE1B80AE0AF7 /* SportsbookView.swift in Sources */,
 				878086BDBEA123FC9C5D3950 /* Theme.swift in Sources */,
 				A59998663C10240C23F48959 /* TimelineMap.swift in Sources */,
 				0C20EFE83B4396DC08E6B9FB /* prphtApp.swift in Sources */,
@@ -326,8 +428,10 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = Y277AGMBCF;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -341,6 +445,7 @@
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -422,8 +527,10 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = Y277AGMBCF;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -444,6 +551,7 @@
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
