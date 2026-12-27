@@ -447,7 +447,7 @@ struct SwipeCard: View {
             Spacer(minLength: 8)
 
             if let sel = headline.selection {
-                ReturnHero(amount: sel.odds)
+                ReturnHero(amount: sel.odds, band: Brand.accent(scheme))
                     .padding(.bottom, 10)
             }
 
@@ -547,146 +547,54 @@ struct SwipeCard: View {
     }
 }
 
-// MARK: - Return, as money
+// MARK: - Return
 
-/// What £1 brings back, centred: the figure, then the same sum laid out in
-/// Bank of England note and Royal Mint coin denominations.
+/// What £1 brings back, centred: one coin going in, one big figure coming out.
 struct ReturnHero: View {
     let amount: Double
+    /// Colour of the ring around the stake coin.
+    let band: Color
 
-    private var pence: Int { Int((amount * 100).rounded()) }
     private var figure: String {
-        pence % 100 == 0 ? "£\(pence / 100)" : money(amount)
-    }
-    /// Money you can count. Up to £20 it is all £1 coins; above that, £50
-    /// notes, then £5 notes, then £1 coins. Any pence follow as small change.
-    private var pieces: [Int] {
-        var left = pence, out: [Int] = []
-        let large = pence > 2000 ? [5000, 500] : []
-        for d in large + [100, 50, 20, 10, 5, 2, 1] {
-            while left >= d { out.append(d); left -= d }
-        }
-        return out
+        let pence = Int((amount * 100).rounded())
+        return pence % 100 == 0 ? "£\(pence / 100)" : money(amount)
     }
 
     var body: some View {
-        let notes = pieces.filter { $0 >= 500 }
-        let coins = pieces.filter { $0 < 500 }
-        VStack(spacing: 6) {
-            // The stake is a coin too: (£1) returns.
-            HStack(spacing: 6) {
-                CoinArt(pence: 100, scale: 0.82)
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                StakeCoin(band: band)
                 Text("returns")
-                    .font(zalando(.semibold, 15))
+                    .font(zalando(.semibold, 17))
                     .foregroundStyle(.secondary)
             }
             Text(figure)
-                .font(zalando(.black, 56))
+                // Already display size, so it stays put as text size grows.
+                .font(.custom(ZFont.black, fixedSize: 96))
                 .foregroundStyle(Brand.winGreen)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
-            VStack(spacing: 4) {
-                rows(notes, perRow: 5)
-                rows(coins, perRow: 10)
-            }
         }
         .frame(maxWidth: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("£1 bet returns \(money(amount))")
     }
-
-    /// Fixed-length rows, so a long run of coins can be counted at a glance.
-    private func rows(_ values: [Int], perRow: Int) -> some View {
-        ForEach(Array(stride(from: 0, to: values.count, by: perRow)), id: \.self) { start in
-            HStack(spacing: 4) {
-                ForEach(start..<min(start + perRow, values.count), id: \.self) { i in
-                    if values[i] >= 500 {
-                        NoteArt(pence: values[i])
-                    } else {
-                        CoinArt(pence: values[i], scale: 0.82)
-                    }
-                }
-            }
-        }
-    }
 }
 
-/// A flat drawing of a note in roughly the real note's colour — not a copy of it.
-struct NoteArt: View {
-    let pence: Int
-
-    private var colorHex: UInt32 {
-        switch pence {
-        case 500:  return 0x7FCFC4   // £5 turquoise
-        case 1000: return 0xF2B36B   // £10 orange
-        case 2000: return 0xB9A3E3   // £20 purple
-        default:   return 0xEE9C9C   // £50 red
-        }
-    }
+/// A £1 coin: twelve sides and a silver centre, like the real one.
+struct StakeCoin: View {
+    let band: Color
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 6).fill(Color(hex: colorHex))
-            RoundedRectangle(cornerRadius: 3)
-                .strokeBorder(Brand.onAccent.opacity(0.35), lineWidth: 1)
-                .padding(4)
-            Text("£\(pence / 100)")
-                .font(.custom(ZFont.black, fixedSize: 15))
+            CoinPolygon(sides: 12).fill(band)
+            Circle().fill(Color(hex: 0xD5D8DC)).padding(6)
+            Text("£1")
+                .font(.custom(ZFont.black, fixedSize: 14))
                 .foregroundStyle(Brand.onAccent)
         }
-        .frame(width: 62, height: 36)
-    }
-}
-
-/// A coin: its shape, metal and relative size follow the real one.
-struct CoinArt: View {
-    let pence: Int
-    var scale: CGFloat = 1
-
-    private var size: CGFloat {
-        switch pence {
-        case 200: return 40
-        case 100, 50: return 37
-        case 2: return 36
-        case 10: return 34
-        case 20, 1: return 31
-        default: return 28
-        }
-    }
-    private var metal: Color {
-        switch pence {
-        case 200, 100: return Color(hex: 0xD9B75A)
-        case 2, 1: return Color(hex: 0xD08A5C)
-        default: return Color(hex: 0xC9CDD2)
-        }
-    }
-    private var sides: Int? {
-        switch pence {
-        case 100: return 12
-        case 50, 20: return 7
-        default: return nil
-        }
-    }
-
-    var body: some View {
-        ZStack {
-            if let sides {
-                CoinPolygon(sides: sides).fill(metal)
-            } else {
-                Circle().fill(metal)
-            }
-            // £1 and £2 are two-tone: a silver centre in a gold ring.
-            if pence >= 100 {
-                Circle().fill(Color(hex: 0xD5D8DC)).padding(5)
-            }
-            Text(pence >= 100 ? "£\(pence / 100)" : "\(pence)p")
-                .font(.custom(ZFont.black, fixedSize: pence >= 100 ? 12 : 10))
-                .foregroundStyle(Brand.onAccent)
-        }
-        .frame(width: size, height: size)
-        .scaleEffect(scale)
-        .frame(width: size * scale, height: size * scale)
+        .frame(width: 42, height: 42)
     }
 }
 
