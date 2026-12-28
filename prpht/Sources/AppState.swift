@@ -142,6 +142,13 @@ final class AppState: ObservableObject {
         self.onSignedOut = onSignedOut
     }
 
+    /// A signed-out stand-in with £10, for screen previews only.
+    convenience init() {
+        self.init(account: MyAccount(username: "preview", displayName: "Preview", joined: "",
+                                     suspended: false, admin: false, balance: 1000, history: []),
+                  onSignedOut: {})
+    }
+
     // MARK: Loading
 
     /// On opening, and each time the app is returned to.
