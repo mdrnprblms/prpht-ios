@@ -1,0 +1,18 @@
+# Xcode: personal settings and build output
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+.build/
+.DS_Store
+
+# Working files that do not belong in a public repository
+*.log
+*.csv
+*.xls*
+*.doc*
+*.ppt*
+*.pdf
+*.psd
+*.lnk
+.env*
