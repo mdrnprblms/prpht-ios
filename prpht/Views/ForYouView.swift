@@ -82,12 +82,10 @@ struct SportDropdown: View {
             // A Picker inside the menu gets the selected-row checkmark and
             // the dismissal behaviour for free.
             Picker("Category", selection: $state.currentSport) {
-                ForEach(sportsList, id: \.self) { sport in
+                ForEach(["For You"] + state.sports, id: \.self) { sport in
                     Label(sport, systemImage: sportSymbolName(sport))
                         .tag(sport)
                 }
-                Label(miniGamesCategory, systemImage: sportSymbolName(miniGamesCategory))
-                    .tag(miniGamesCategory)
             }
             .pickerStyle(.inline)
         } label: {
@@ -147,7 +145,8 @@ struct ForYouView: View {
 
             if slots.isEmpty {
                 Spacer()
-                Text("Nothing here yet").foregroundStyle(.secondary)
+                Text(state.loadingBoard ? "Loading fixtures" : "Nothing is open to bet on")
+                    .foregroundStyle(.secondary)
                 Spacer()
             } else {
                 // The centred card drives the ambient blob tint, the way the
@@ -218,27 +217,9 @@ enum FeedSlot: Identifiable, Equatable {
         }
     }
 
-    /// Where the games sit in the strand: far enough down that the feed still
-    /// opens on a bet, near enough that the first few swipes reach one.
-    /// Positions in the *unmixed* fixture list. Every other pair of bet cards,
-    /// which with nine For You fixtures deals the four games out evenly rather
-    /// than stacking them at the end.
-    private static let placements: [(game: MiniGame, at: Int)] = [
-        (.coinFlip, 2), (.roulette, 4), (.multiplier, 5), (.farkle, 7), (.blackjack, 8)
-    ]
-
     static func feed(cards: [Fixture], sport: String) -> [FeedSlot] {
-        // The dedicated category is nothing but the games.
-        if sport == miniGamesCategory { return MiniGame.allCases.map(FeedSlot.game) }
-
-        var out = cards.map(FeedSlot.fixture)
-        guard sport == "For You", !out.isEmpty else { return out }
-        for (dealt, placement) in placements.enumerated() {
-            // Each insert shifts everything after it along, so later
-            // placements are nudged by the number already dealt in.
-            out.insert(.game(placement.game), at: min(placement.at + dealt, out.count))
-        }
-        return out
+        // The games join the feed once they are played on the server.
+        cards.map(FeedSlot.fixture)
     }
 }
 
@@ -382,30 +363,20 @@ struct SwipeCard: View {
     @ObservedObject var state: AppState
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var showingInfo = false
+    @State private var liked = false
 
     /// At large text sizes the selection gets more lines and may shrink; it
     /// must never truncate.
     private var isLargeText: Bool { typeSize >= .xxLarge }
 
-    /// Prediction markets have no single featured pick, so they keep a £1 pill
-    /// per runner in the middle of the card and drop Bet from the rail — the
-    /// same split the web demo makes.
-    private var isMarket: Bool { marketSports.contains(fixture.sport) }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Category icon chip
             HStack(spacing: 8) {
-                CategoryBadge(sport: fixture.sport == "For You"
-                              ? (fyIcon[fixture.id] ?? "Football")
-                              : fixture.sport,
-                              colorHex: fixture.colorHex)
+                CategoryBadge(sport: fixture.sport, colorHex: fixture.colorHex)
                 Spacer()
-                Text(fixture.market)
+                Text(fixture.league)
                     .font(zalando(.bold, 11))
-                    .kerning(1)
-                    .textCase(.uppercase)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Capsule().fill(Color.primary.opacity(0.07)))
             }
@@ -415,23 +386,15 @@ struct SwipeCard: View {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .padding(.bottom, 14)
 
-            // Just the match and kickoff here. The price history is a tap
-            // away, which leaves the card to the bet and what it returns.
-            PmHistoryPanel(fixtureId: fixture.id, showsChart: false)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .padding(.bottom, 10)
-
-            Button { showingInfo = true } label: {
-                Label("Odds history", systemImage: "chart.line.uptrend.xyaxis")
-                    .font(zalando(.bold, 12))
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(Capsule().fill(Color.primary.opacity(0.07)))
-                    // A 44pt target around the smaller capsule.
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 7) {
+                Text(fixture.match)
+                    .font(zalando(.black, 15))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.4)
+                Text(KickoffParser.label(from: fixture.time))
+                    .font(zalando(.regular, 11))
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(SquishButtonStyle())
-            .foregroundStyle(Color.primary)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
 
             Spacer(minLength: 8)
@@ -449,16 +412,6 @@ struct SwipeCard: View {
             if let sel = headline.selection {
                 ReturnHero(amount: sel.odds, band: Brand.accent(scheme))
                     .padding(.bottom, 10)
-            }
-
-            if isMarket {
-                // A pill per runner, as on the web's market cards.
-                HStack(spacing: 10) {
-                    ForEach(fixture.selections, id: \.name) { sel in
-                        BetButton(fixture: fixture, sel: sel, state: state, style: .pill)
-                    }
-                }
-                .padding(.bottom, 14)
             }
 
             Spacer(minLength: 8)
@@ -479,25 +432,6 @@ struct SwipeCard: View {
             }
         }
         .padding(24)
-        .sheet(isPresented: $showingInfo) { infoSheet }
-    }
-
-    private var infoSheet: some View {
-        NavigationStack {
-            ScrollView {
-                PmHistoryPanel(fixtureId: fixture.id)
-                    .padding(24)
-            }
-            .navigationTitle("Odds history")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { showingInfo = false }
-                        .tint(Brand.winGreen)
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
     }
 
     @ViewBuilder
@@ -522,12 +456,15 @@ struct SwipeCard: View {
     /// width so "Placed" swapping in for "£1 bet" cannot shift them sideways.
     private var actionRail: some View {
         HStack(alignment: .bottom, spacing: 4) {
-            if !isMarket, let sel = headline.selection {
+            if let sel = headline.selection {
                 BetButton(fixture: fixture, sel: sel, state: state, style: .tiktok)
                     .frame(width: 56)
             }
-            RailLabel(systemImage: "heart", caption: "\(fixture.likes)")
-                .frame(width: 56)
+            Button { liked.toggle() } label: {
+                RailLabel(systemImage: liked ? "heart.fill" : "heart", caption: "Like")
+            }
+            .buttonStyle(SquishButtonStyle())
+            .frame(width: 56)
             ShareLink(item: shareText) {
                 RailLabel(systemImage: "square.and.arrow.up", caption: "Share")
             }

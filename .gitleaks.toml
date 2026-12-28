@@ -1,0 +1,7 @@
+# The publishable key is public by design.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Keys that are public by design"
+regexes = ['''^sb_publishable_''']

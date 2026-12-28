@@ -29,6 +29,13 @@ struct SportsbookView: View {
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 22) {
+                    if groups.isEmpty {
+                        Text(state.loadingBoard ? "Loading fixtures" : "Nothing is open to bet on")
+                            .font(zalando(.semibold, 13))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 60)
+                    }
                     ForEach(groups) { group in
                         SportSection(group: group, state: state)
                     }
@@ -38,6 +45,7 @@ struct SportsbookView: View {
                 // Clear the nav bar, plus the slip bar when it is up.
                 .padding(.bottom, state.slipBarVisible ? 132 : 78)
             }
+            .refreshable { await state.refresh() }
         }
     }
 
@@ -46,7 +54,7 @@ struct SportsbookView: View {
             Menu {
                 Picker("Sport", selection: $filter) {
                     Text("All sports").tag(String?.none)
-                    ForEach(sportsbookSports, id: \.self) { sport in
+                    ForEach(state.sports, id: \.self) { sport in
                         Label(sport, systemImage: sportSymbolName(sport))
                             .tag(String?.some(sport))
                     }
@@ -128,15 +136,13 @@ struct MatchCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                if event.isLive { LiveBadge() }
-                // Same re-anchored day the run-in map shows, so the two pages
-                // do not name the same kickoff differently.
+                // Worded as the run-in map words it.
                 Text(KickoffParser.label(from: event.fixture.time))
                     .font(zalando(.semibold, 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
-                Text("\(event.markets.count) markets")
+                Text(event.markets.count == 1 ? "1 market" : "\(event.markets.count) markets")
                     .font(zalando(.semibold, 10))
                     .foregroundStyle(.tertiary)
             }
@@ -186,20 +192,6 @@ struct MatchCard: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.06))
         )
-    }
-}
-
-struct LiveBadge: View {
-    var body: some View {
-        HStack(spacing: 4) {
-            Circle().fill(Color.red).frame(width: 5, height: 5)
-            Text("IN-PLAY")
-                .font(zalando(.black, 9))
-                .kerning(0.8)
-        }
-        .padding(.horizontal, 6).padding(.vertical, 3)
-        .background(Capsule().fill(Color.red.opacity(0.12)))
-        .foregroundStyle(Color.red)
     }
 }
 
@@ -311,7 +303,7 @@ struct BetSlipBar: View {
                     .foregroundStyle(Brand.accent(scheme))
                     .frame(width: 24, height: 24)
                     .background(Circle().fill(Brand.onAccent))
-                Text("Bet Slip")
+                Text("Bet slip")
                     .font(zalando(.bold, 17))
                 Spacer(minLength: 8)
                 Text("\(money(state.totalStake)) · Returns \(money(state.totalReturns))")

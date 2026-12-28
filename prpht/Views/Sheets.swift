@@ -10,44 +10,94 @@ import SwiftUI
 
 // MARK: - Account
 
+private let movementNames = ["stake": "Bet placed", "return": "Stake returned", "winnings": "Winnings",
+                             "welcome": "Welcome credit", "allowance": "Weekly credit",
+                             "refill": "Top-up", "adjustment": "Adjustment"]
+
+private func shortDate(_ text: String) -> String {
+    serverDate(text)?.formatted(.dateTime.day().month(.abbreviated).year()) ?? ""
+}
+
 struct AccountSheet: View {
     @ObservedObject var state: AppState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @AppStorage(appearanceStorageKey) private var appearance: AppearanceMode = .system
+    @State private var invite: String? = nil
+    @State private var export: URL? = nil
+    @State private var confirmDelete = false
+    @State private var enterCode = false
+    @State private var code = ""
+
+    private var account: MyAccount { state.account }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        ZCircle(letter: "LP", colorHex: "#A6BE47", size: 54)
+                        ZCircle(letter: String(account.displayName.prefix(1)).uppercased(),
+                                colorHex: "#A6BE47", size: 54)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Luke P").font(zalando(.bold, 17))
-                            Text("@mdrnprblms · Member since Jul 2026")
+                            Text(account.displayName).font(zalando(.bold, 17))
+                            Text("@\(account.username) · Member since \(shortDate(account.joined))")
                                 .font(zalando(.regular, 11)).foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 4)
                 }
 
-                Section("Balance") {
+                Section {
                     Text(money(state.balance))
                         .font(zalando(.heavy, 34))
-                    Text("Profit / loss: \(money(state.profitLoss))")
-                        .font(zalando(.bold, 12))
-                        .foregroundStyle(state.profitLoss >= 0 ? Brand.winGreen : Color.red)
+                    if account.balance < 100 {
+                        Button("Top up to £10") { Task { await state.topUp() } }
+                    }
+                } header: {
+                    Text("Balance")
+                } footer: {
+                    Text("Demo only. £ here is pretend money: nothing can be paid in or taken out.")
                 }
 
-                Section("Stats") {
-                    HStack {
-                        stat("Placed", "\(state.placed)")
-                        Divider()
-                        stat("Won", "\(state.wonCount)")
-                        Divider()
-                        stat("Win rate", state.winRate)
+                if let record = state.record {
+                    Section {
+                        HStack {
+                            stat("Net", (record.net > 0 ? "+" : record.net < 0 ? "-" : "") + pounds(abs(record.net)))
+                            Divider()
+                            stat("Won–lost", "\(record.won)–\(record.lost)")
+                            Divider()
+                            stat("Ratio", ratio(record))
+                        }
+                        .frame(height: 44)
+                    } header: {
+                        Text("Record")
+                    } footer: {
+                        Text("Finished bets, games, head to head and group bets. Refunds and ties count neither way.")
                     }
-                    .frame(height: 44)
+                }
+
+                Section("Your bets") {
+                    if state.placedBets.isEmpty {
+                        Text("No bets yet").foregroundStyle(.tertiary).font(zalando(.regular, 13))
+                    }
+                    ForEach(state.placedBets) { BetRow(bet: $0) }
+                }
+
+                Section("Balance history") {
+                    ForEach(account.history) { movement in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(movementNames[movement.kind] ?? movement.kind).font(zalando(.bold, 13))
+                                Text(movement.memo ?? shortDate(movement.createdAt))
+                                    .font(zalando(.regular, 11)).foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            Text((movement.amount > 0 ? "+" : "-") + pounds(abs(movement.amount)))
+                                .font(zalando(.black, 13))
+                                .foregroundStyle(movement.amount > 0 ? Brand.winGreen : Color.red)
+                        }
+                    }
                 }
 
                 Section("Appearance") {
@@ -63,18 +113,24 @@ struct AccountSheet: View {
                     .labelsHidden()
                 }
 
-                Section("Group bets") {
-                    ForEach(state.sweepstakes, id: \.id) { s in SweepRow(sweep: s, state: state) }
+                if account.admin {
+                    Section("Admin") {
+                        Button("Create an invite code") { Task { invite = await state.createInvite() } }
+                        if let invite {
+                            Text(invite).font(zalando(.black, 20)).textSelection(.enabled)
+                            ShareLink("Share the code", item: invite)
+                        }
+                    }
                 }
 
-                Section("Bet history") {
-                    if state.betHistory.isEmpty {
-                        Text("No bets yet").foregroundStyle(.tertiary).font(zalando(.regular, 13))
+                Section("Account") {
+                    if let export {
+                        ShareLink("Save my data", item: export)
+                    } else {
+                        Button("Download my data") { Task { export = await state.exportData() } }
                     }
-                    ForEach(state.betHistory.prefix(30)) { h in
-                        HistoryRow(entry: h)
-                    }
-                    Button("Reset demo", role: .destructive) { state.resetDemo() }
+                    Button("Sign out") { Task { await state.signOut() } }
+                    Button("Delete account", role: .destructive) { confirmDelete = true }
                 }
             }
             .navigationTitle("Account")
@@ -85,225 +141,69 @@ struct AccountSheet: View {
                         .foregroundStyle(Brand.brandText(scheme))
                 }
             }
+            .refreshable { await state.refresh() }
+            .task { try? await state.refreshAccount() }
+            .alert("Delete your account?", isPresented: $confirmDelete) {
+                Button("Email me a code", role: .destructive) {
+                    Task { enterCode = await state.emailDeletionCode() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This removes your sign-in and profile and cannot be undone. We will email you a code to confirm it is you.")
+            }
+            .alert("Enter the code", isPresented: $enterCode) {
+                TextField("Code from the email", text: $code)
+                Button("Delete account", role: .destructive) {
+                    let entered = code.trimmingCharacters(in: .whitespaces)
+                    code = ""
+                    Task { await state.deleteAccount(code: entered) }
+                }
+                Button("Cancel", role: .cancel) { code = "" }
+            } message: {
+                Text("Entering it here deletes your account.")
+            }
         }
     }
 
-    @ViewBuilder
+    private func ratio(_ r: MyRecord) -> String {
+        if r.lost > 0 { return String(format: "%.2f", Double(r.won) / Double(r.lost)) }
+        return r.won > 0 ? String(format: "%.2f", Double(r.won)) : "–"
+    }
+
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(zalando(.black, 22))
-            Text(label.uppercased())
-                .font(zalando(.bold, 9)).tracking(1)
+            Text(value).font(zalando(.black, 18)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label)
+                .font(zalando(.bold, 9))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
     }
 }
 
-struct HistoryRow: View {
-    let entry: HistoryEntry
+struct BetRow: View {
+    let bet: MyBet
 
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.label).font(zalando(.bold, 13))
-                Text("\(entry.type) · \(entry.match)")
+                Text((bet.legs ?? []).map(\.selection).joined(separator: " / "))
+                    .font(zalando(.bold, 13))
+                Text((bet.legs ?? []).map(\.match).joined(separator: " / "))
                     .font(zalando(.regular, 11)).foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(entry.won ? "+\(money(entry.returns))" : "-\(money(entry.stake))")
+                Text(bet.status == "won" ? "+" + pounds(bet.payout ?? 0) : pounds(bet.stake))
                     .font(zalando(.black, 13))
-                    .foregroundStyle(entry.won ? Brand.winGreen : Color.red)
-                Text(fractionalOdds(entry.odds)).font(zalando(.regular, 10)).foregroundStyle(.tertiary)
+                    .foregroundStyle(bet.status == "won" ? Brand.winGreen
+                                     : bet.status == "lost" ? Color.red : Color.primary)
+                Text(bet.status.capitalized).font(zalando(.regular, 10)).foregroundStyle(.tertiary)
             }
         }
     }
 }
-
-// MARK: - Prediction market history graph (seeded random walk)
-
-func pmSeed(_ str: String) -> UInt32 {
-    var h: UInt32 = 2166136261
-    for ch in str.utf8 {
-        h ^= UInt32(ch)
-        h = h &* 16777619
-    }
-    return h
-}
-
-/// xorshift32 RNG matching the web implementation.
-struct Xorshift {
-    var s: UInt32
-    mutating func next() -> Double {
-        s ^= s << 13; s ^= s >> 17; s ^= s << 5
-        return Double(s) / Double(UInt32.max)
-    }
-}
-
-struct PmPoint { let t: Date; var p: Double }
-
-func pmHistory(fixtureId: String) -> (fixture: Fixture, series: [[PmPoint]]) {
-    guard let fx = demoFixtures.first(where: { $0.id == fixtureId })
-           ?? feedFixture(id: fixtureId) else {
-        return (demoFixtures[0], [])
-    }
-    var rng = Xorshift(s: pmSeed(fixtureId) | 1)
-    let N = 90
-    let days = 45
-    let end = Date()
-    let start = end.addingTimeInterval(-Double(days) * 86400)
-
-    let shocks = (0..<N).map { _ in (rng.next() - 0.5) * 2 }
-    let series = fx.selections.enumerated().map { si, sel -> [PmPoint] in
-        let pEnd = min(0.97, max(0.03, 1 / sel.odds))
-        let pStart = min(0.97, max(0.03, pEnd + (rng.next() - 0.5) * 0.36))
-        var pts: [PmPoint] = []
-        var drift = 0.0
-        for i in 0..<N {
-            let t = Double(i) / Double(N - 1)
-            drift = drift * 0.86 + shocks[i] * 0.014
-            let phase: Double = t * 9.7 + Double(si) * 2.1
-            let wobble: Double = sin(phase) * 0.012
-            let p: Double = pStart + (pEnd - pStart) * t + wobble + drift
-            pts.append(PmPoint(t: start.addingTimeInterval((end.timeIntervalSince(start)) * t),
-                               p: min(0.97, max(0.02, p))))
-        }
-        pts[N - 1].p = pEnd     // pin the live price exactly
-        return pts
-    }
-    return (fx, series)
-}
-
-private func feedFixture(id: String) -> Fixture? {
-    demoFixtures.first { $0.id == id }
-}
-
-let pmColors: [Color] = [
-    Color(hexString: "#A6BE47"), Color(hexString: "#55828B"),
-    Color(hexString: "#7D84B2"), Color(hexString: "#8FA6CB"),
-    Color(hexString: "#D946EF")
-]
-
-/// The price history, inlined on every For You card rather than hidden behind
-/// a button: match, kickoff and league, the scrubbable chart and the per-runner
-/// legend — the whole of what the old History sheet showed.
-struct PmHistoryPanel: View {
-    let fixtureId: String
-    var showsChart = true
-    @State private var pos: Int = 89
-
-    var body: some View {
-        let data = pmHistory(fixtureId: fixtureId)
-        let series = data.series
-        let n = series.first?.count ?? 1
-
-        return VStack(alignment: .leading, spacing: 7) {
-            Text(data.fixture.match)
-                .font(zalando(.black, 15))
-                .lineLimit(showsChart ? 1 : 2)
-                .minimumScaleFactor(showsChart ? 0.8 : 0.4)
-            Text("\(KickoffParser.label(from: data.fixture.time)) · \(data.fixture.league)")
-                .font(zalando(.regular, 11))
-                .foregroundStyle(.secondary)
-                .lineLimit(showsChart ? 1 : 2)
-                .minimumScaleFactor(0.8)
-
-            if showsChart && !series.isEmpty {
-                ChartCanvas(series: series,
-                            pos: Binding(get: { min(pos, n - 1) }, set: { pos = $0 }))
-                    .frame(height: 96)
-
-                legend(selections: data.fixture.selections, series: series)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func legend(selections: [Sel], series: [[PmPoint]]) -> some View {
-        let p = min(pos, (series.first?.count ?? 1) - 1)
-        VStack(spacing: 4) {
-            ForEach(Array(selections.enumerated()), id: \.offset) { si, sel in
-                if si < series.count {
-                    HStack(spacing: 7) {
-                        Circle().fill(pmColors[si % pmColors.count]).frame(width: 8, height: 8)
-                        Text(sel.name).font(zalando(.semibold, 11)).lineLimit(1)
-                        Spacer(minLength: 6)
-                        Text("\(Int((series[si][min(p, series[si].count - 1)].p) * 100))%")
-                            .font(zalando(.black, 12))
-                            .foregroundStyle(Color.primary)
-                    }
-                }
-            }
-        }
-    }
-}
-
-// Small canvas chart with drag-to-scrub.
-struct ChartCanvas: View {
-    let series: [[PmPoint]]
-    @Binding var pos: Int
-
-    var body: some View {
-        GeometryReader { geo in
-            canvas(width: geo.size.width)
-        }
-    }
-
-    private func canvas(width: CGFloat) -> some View {
-        Canvas { ctx, size in
-            guard !series.isEmpty else { return }
-            let n = series[0].count
-            var lo = 1.0, hi = 0.0
-            for s in series { for pt in s { lo = min(lo, pt.p); hi = max(hi, pt.p) } }
-            let span = max(0.08, hi - lo)
-            lo = max(0, lo - span * 0.15); hi = min(1, hi + span * 0.15)
-
-            func y(_ p: Double) -> CGFloat {
-                size.height - CGFloat((p - lo) / (hi - lo)) * size.height
-            }
-            func x(_ i: Int) -> CGFloat {
-                size.width * CGFloat(i) / CGFloat(n - 1)
-            }
-
-            // gridlines at 25/50/75%
-            for gp in stride(from: 0.25, to: 1, by: 0.25) where gp > lo && gp < hi {
-                var line = Path()
-                line.move(to: CGPoint(x: 0, y: y(gp)))
-                line.addLine(to: CGPoint(x: size.width, y: y(gp)))
-                ctx.stroke(line, with: .color(.secondary.opacity(0.18)), lineWidth: 0.5)
-            }
-
-            for (si, s) in series.enumerated() {
-                let col = pmColors[si % pmColors.count]
-                var path = Path()
-                for i in 0...pos {
-                    let pt = CGPoint(x: x(i), y: y(s[min(i, s.count - 1)].p))
-                    i == 0 ? path.move(to: pt) : path.addLine(to: pt)
-                }
-                ctx.stroke(path, with: .color(col), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-
-                let dot = CGRect(x: x(pos)-3, y: y(s[pos].p)-3, width: 6, height: 6)
-                ctx.fill(Path(ellipseIn: dot), with: .color(col))
-            }
-        }
-        // Simultaneous, and horizontal-only: the chart now sits inside the
-        // swipe feed, and a plain .gesture here swallowed every vertical drag
-        // that happened to start on it, so the card would not page.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0).onChanged { g in
-                guard abs(g.translation.width) >= abs(g.translation.height) else { return }
-                let last = max(0, (series.first?.count ?? 1) - 1)
-                let frac = max(0, min(1, g.location.x / max(1, width)))
-                pos = Int((frac * CGFloat(last)).rounded())
-            }
-        )
-        .background(Color.primary.opacity(0.04))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-}
-
 
 // MARK: - Chat thread
 

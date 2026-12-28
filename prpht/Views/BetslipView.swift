@@ -14,7 +14,7 @@ struct BalancePill: View {
     @ObservedObject var state: AppState
     var body: some View {
         VStack(alignment: .trailing, spacing: 1) {
-            Text("BALANCE")
+            Text("Balance")
                 .font(zalando(.bold, 8))
                 .tracking(1.5)
                 .foregroundStyle(.secondary)
@@ -69,7 +69,7 @@ struct BetSlipSheet: View {
                     .foregroundStyle(Brand.accent(scheme))
                     .frame(width: 24, height: 24)
                     .background(Circle().fill(Brand.onAccent))
-                Text("Bet Slip").font(zalando(.bold, 17))
+                Text("Bet slip").font(zalando(.bold, 17))
                 Spacer(minLength: 8)
                 Text("\(money(state.totalStake)) · Returns \(money(state.totalReturns))")
                     .font(zalando(.semibold, 11))
@@ -107,7 +107,7 @@ struct BetSlipSheet: View {
         ScrollView {
             VStack(spacing: 12) {
                 HStack {
-                    Text("SINGLES").font(zalando(.bold, 11)).tracking(1.5).foregroundStyle(.secondary)
+                    Text(state.hasAcca ? "Singles, optional" : "Single").font(zalando(.bold, 11)).tracking(1.5).foregroundStyle(.secondary)
                     Spacer()
                     Button("Clear all") { state.clearSlip() }
                         .font(zalando(.bold, 12))
@@ -115,12 +115,12 @@ struct BetSlipSheet: View {
                 }
                 .padding(.horizontal, 16)
 
-                ForEach($state.bets) { $bet in
-                    SlipRow(bet: $bet, state: state)
-                }
-
                 if state.hasAcca {
                     AccaBlock(state: state)
+                }
+
+                ForEach(state.bets) { bet in
+                    SlipRow(bet: bet, state: state)
                 }
             }
             .padding(.vertical, 12)
@@ -135,13 +135,13 @@ struct BetSlipSheet: View {
                 Text(money(state.totalStake)).font(zalando(.black, 18))
             }
             Button {
-                Task { await state.runSimulation() }
+                Task { await state.placeSlip() }
             } label: {
                 Group {
-                    if state.simulating {
-                        HStack(spacing: 8) { ProgressView().tint(Brand.onAccent); Text("Simulating…") }
-                    } else if state.settled {
-                        Text("Bet again")
+                    if state.placing {
+                        HStack(spacing: 8) { ProgressView().tint(Brand.onAccent); Text("Placing…") }
+                    } else if !state.bets.isEmpty && state.totalStake == 0 {
+                        Text("Choose a stake")
                     } else {
                         Text("Place bets · \(money(state.totalStake))")
                     }
@@ -152,10 +152,12 @@ struct BetSlipSheet: View {
                 .padding(.vertical, 14)
                 .background(RoundedRectangle(cornerRadius: 14).fill(Brand.accent(scheme)))
             }
-            .disabled(state.simulating || (state.bets.isEmpty && !state.settled))
-            .opacity(state.bets.isEmpty && !state.settled ? 0.55 : 1)
+            .disabled(state.placing || state.totalStake == 0)
+            .opacity(state.totalStake == 0 ? 0.55 : 1)
 
-            settlementFooter
+            Text("Stakes snap to the 5p grid · £1 max. Demo money only. 18+.")
+                .font(zalando(.regular, 10))
+                .foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
         .background(
@@ -163,27 +165,12 @@ struct BetSlipSheet: View {
                 .overlay(alignment: .top) { Divider() }
         )
     }
-
-    @ViewBuilder
-    private var settlementFooter: some View {
-        if let note = state.settlementNote {
-            let up = note.net >= 0
-            Text(up ? "You won \(money(note.returned)) · up \(money(note.net))"
-                    : "Lost \(money(abs(note.net))) · returned \(money(note.returned))")
-                .font(zalando(.bold, 12))
-                .foregroundStyle(up ? Brand.winGreen : Color.red)
-        } else {
-            Text("Stakes snap to the 5p grid · £1 max. Bet responsibly. 18+.")
-                .font(zalando(.regular, 10))
-                .foregroundStyle(.tertiary)
-        }
-    }
 }
 
 // MARK: - Slip row
 
 struct SlipRow: View {
-    @Binding var bet: SlipBet
+    let bet: SlipBet
     @ObservedObject var state: AppState
     @Environment(\.colorScheme) private var scheme
 
@@ -195,59 +182,51 @@ struct SlipRow: View {
                     Text(bet.match).font(zalando(.regular, 11)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if let outcome = bet.outcome {
-                    switch outcome {
-                    case .won(let ret):
-                        VStack(alignment: .trailing) {
-                            Text("WON").font(zalando(.black, 13)).foregroundStyle(Brand.winGreen)
-                            Text("+\(money(ret))").font(zalando(.semibold, 10)).foregroundStyle(Brand.winGreen)
-                        }
-                    case .lost:
-                        VStack(alignment: .trailing) {
-                            Text("LOST").font(zalando(.black, 13)).foregroundStyle(.red)
-                            Text("-\(money(bet.stake))").font(zalando(.regular, 10)).foregroundStyle(.secondary)
-                        }
-                    }
-                } else {
-                    Text(fractionalOdds(bet.odds))
-                        .font(zalando(.black, 14))
-                        .foregroundStyle(Brand.brandText(scheme))
-                    Button {
-                        withAnimation { state.removeBet(id: bet.id) }
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .opacity(state.simulating ? 0 : 1)
+                Text(fractionalOdds(bet.odds))
+                    .font(zalando(.black, 14))
+                    .foregroundStyle(Brand.brandText(scheme))
+                Button {
+                    withAnimation { state.removeBet(id: bet.id) }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 32, height: 32)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(bet.selection)")
+                .disabled(state.placing)
             }
 
-            if bet.outcome == nil {
-                HStack(spacing: 10) {
-                    Slider(value: Binding(
-                        get: { bet.stake },
-                        set: { state.setStake(betId: bet.id, $0); bet.stake = state.bets.first(where: { $0.id == bet.id })?.stake ?? $0 }
-                    ), in: 0.05...1, step: 0.05)
-                    .tint(Brand.accent(scheme))
-                    Text(money(bet.stake))
-                        .font(zalando(.bold, 13))
-                        .monospacedDigit()
-                        .frame(width: 52, alignment: .trailing)
-                }
+            StakeSlider(value: state.single(bet), minimum: state.hasAcca ? 0 : 0.05,
+                        label: "Single stake for \(bet.selection)") {
+                state.setStake(betId: bet.id, $0)
             }
         }
         .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 14).fill(
-                bet.outcome == .lost ? Color.red.opacity(0.06) :
-                (bet.outcome != nil ? Brand.winGreen.opacity(0.08) : Color.primary.opacity(0.05))
-            )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14).strokeBorder(Color.primary.opacity(0.07))
-        )
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.primary.opacity(0.05)))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.primary.opacity(0.07)))
         .padding(.horizontal, 16)
+    }
+}
+
+struct StakeSlider: View {
+    let value: Double
+    let minimum: Double
+    let label: String
+    let set: (Double) -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Slider(value: Binding(get: { value }, set: set), in: minimum...1, step: 0.05)
+                .tint(Brand.accent(scheme))
+                .accessibilityLabel(label)
+                .accessibilityValue(value > 0 ? money(value) : "Not placed")
+            Text(value > 0 ? money(value) : "None")
+                .font(zalando(.bold, 13))
+                .monospacedDigit()
+                .frame(width: 52, alignment: .trailing)
+        }
     }
 }
 
@@ -257,23 +236,29 @@ struct AccaBlock: View {
     @ObservedObject var state: AppState
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("\(state.bets.count)-fold Accumulator")
-                    .font(zalando(.bold, 14))
-                    .foregroundStyle(Brand.textBrand)
-                Text("£1 stake")
-                    .font(zalando(.semibold, 11))
-                    .foregroundStyle(.secondary)
+        VStack(spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(state.bets.count)-fold Accumulator")
+                        .font(zalando(.bold, 14))
+                        .foregroundStyle(Brand.textBrand)
+                    Text("All \(state.bets.count) must win")
+                        .font(zalando(.semibold, 11))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text(fractionalOdds(state.accaOdds))
+                        .font(zalando(.black, 17))
+                        .foregroundStyle(Brand.textBrand)
+                    Text(state.accaAmount > 0
+                         ? "Returns \(money(state.accaOdds * state.accaAmount))" : "Not placed")
+                        .font(zalando(.semibold, 10))
+                        .foregroundStyle(.secondary)
+                }
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 3) {
-                Text(String(format: "%.2f", state.accaOdds))
-                    .font(zalando(.black, 17))
-                    .foregroundStyle(Brand.textBrand)
-                Text("Returns £\(String(format: "%.2f", state.accaOdds))")
-                    .font(zalando(.semibold, 10))
-                    .foregroundStyle(.secondary)
+            StakeSlider(value: state.accaAmount, minimum: 0, label: "Accumulator stake") {
+                state.setAccaStake($0)
             }
         }
         .padding(12)

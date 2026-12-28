@@ -173,7 +173,7 @@ struct ExpandedFixtureCard: View {
 
     private var headerRow: some View {
         HStack {
-            Text("\(cluster.info.league) · Aintree")
+            Text(cluster.info.league)
                 .font(zalando(.semibold, 10))
                 .foregroundStyle(.secondary)
             Spacer()
@@ -356,6 +356,8 @@ enum KickoffParser {
     /// Absolute kickoff, re-anchored. nil when the label parses as neither a
     /// relative day nor a date.
     static func date(from s: String) -> Date? {
+        // Fixtures from the server carry a full timestamp.
+        if let exact = serverDate(s) { return exact }
         guard let (h, m, rest) = split(s) else { return nil }
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
@@ -379,9 +381,10 @@ enum KickoffParser {
     /// orb never contradicts the date rule ruled underneath it. Falls back to
     /// the raw label when the string parses as neither.
     static func label(from s: String) -> String {
-        guard let (h, m, _) = split(s), let day = date(from: s) else { return s }
-        let clock = String(format: "%02d:%02d", h, m)
+        guard let day = date(from: s) else { return s }
         let cal = Calendar.current
+        let clock = String(format: "%02d:%02d", cal.component(.hour, from: day),
+                           cal.component(.minute, from: day))
         if cal.isDateInToday(day) {
             // Keep the demo's own word for a late kickoff today.
             return s.lowercased().contains("tonight") ? "\(clock) - Tonight" : "\(clock) - Today"

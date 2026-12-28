@@ -39,41 +39,12 @@ let partyVenues = ["The Crown & Anchor", "Mine – big telly",
 // MARK: - Clustering
 
 extension FriendBet {
-    static func runInClusters() -> [FixtureCluster] {
-        var byMatch: [String: [FriendBet]] = [:]
-        for b in allFriendBets { byMatch[b.matchId, default: []].append(b) }
-
-        let fixtures = demoFixtures.filter { $0.sport != "For You" && !marketSports.contains($0.sport) }
-        var out: [FixtureCluster] = []
-        var seenMatches: Set<String> = []
-
-        // Bets first (they define the popular fixtures), then any remaining
-        // fixtures that had no bets, deduped on match name + time like the web.
-        func push(_ id: String, _ fx: Fixture?, _ bets: [FriendBet]) {
-            let matchName = bets.first?.match ?? fx?.match ?? id
-            let when = fx?.time ?? ""
-            if out.contains(where: { $0.match == matchName && $0.info.time == when }) { return }
-            guard let fx else { return }
-            out.append(FixtureCluster(id: id, info: fx, match: matchName, bets: bets))
-        }
-
-        for b in allFriendBets where !seenMatches.contains(b.matchId) {
-            seenMatches.insert(b.matchId)
-            push(b.matchId, statelessFixture(b.matchId), byMatch[b.matchId] ?? [])
-        }
-        for fx in fixtures where !seenMatches.contains(fx.id) {
-            seenMatches.insert(fx.id)
-            push(fx.id, fx, [])
-        }
-        // Chronological: soonest kickoff first, which the map draws at the
-        // bottom and climbs from.
-        return out.sorted { KickoffParser.sortKey(from: $0.info.time)
-                              < KickoffParser.sortKey(from: $1.info.time) }
+    /// The next fixtures to kick off, soonest first, which the map draws at
+    /// the bottom and climbs from. Friends' bets join them with the friends
+    /// pages.
+    static func runInClusters(_ fixtures: [Fixture]) -> [FixtureCluster] {
+        fixtures.prefix(40).map { FixtureCluster(id: $0.id, info: $0, match: $0.match, bets: []) }
     }
-}
-
-private func statelessFixture(_ id: String) -> Fixture? {
-    demoFixtures.first { $0.id == id }
 }
 
 // MARK: - View
@@ -84,7 +55,7 @@ struct FixturesTimelineView: View {
     @State private var watchParties: [String: WatchParty] = [:]
     @Environment(\.colorScheme) private var scheme
 
-    private var clusters: [FixtureCluster] { FriendBet.runInClusters() }
+    private var clusters: [FixtureCluster] { FriendBet.runInClusters(state.feed) }
 
     private let bottomAnchor = "run-in-foot"
     @State private var didAnchor = false
@@ -124,6 +95,9 @@ struct FixturesTimelineView: View {
                     }
                 }
                 .onAppear { anchorToNextUp(proxy) }
+                .onChange(of: state.feed.count) { _ in
+                    if !didAnchor { anchorToNextUp(proxy) }
+                }
                 // The page is mounted from launch behind the others, so its
                 // onAppear can fire before the map has a height. Re-anchor the
                 // first time it is actually opened, then leave the scroll alone.

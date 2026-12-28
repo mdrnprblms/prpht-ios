@@ -13,7 +13,7 @@ struct prphtApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            GateView()
                 .tint(Brand.whiteGrape)
                 .preferredColorScheme(appearance.colorScheme)
         }

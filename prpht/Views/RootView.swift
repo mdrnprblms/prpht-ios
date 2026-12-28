@@ -12,9 +12,14 @@
 import SwiftUI
 
 struct RootView: View {
-    @StateObject private var state = AppState()
+    @StateObject private var state: AppState
+    @Environment(\.scenePhase) private var phase
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(account: MyAccount, onSignedOut: @escaping () -> Void) {
+        _state = StateObject(wrappedValue: AppState(account: account, onSignedOut: onSignedOut))
+    }
 
     var body: some View {
         ZStack {
@@ -50,6 +55,10 @@ struct RootView: View {
             }
             .zIndex(1)
             .animation(.spring(response: 0.35, dampingFraction: 0.85), value: state.slipBarVisible)
+        }
+        .task { await state.refresh() }
+        .onChange(of: phase) { phase in
+            if phase == .active { Task { await state.refresh() } }
         }
         // Head-to-head panels. Overlays, not sheets — see the note above the
         // betslip sheet: a second sheet on this branch never presents.
