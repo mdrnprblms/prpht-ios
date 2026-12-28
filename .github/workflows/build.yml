@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-26-intel   # the Apple silicon machines are short of capacity
     steps:
       - uses: actions/checkout@v4
 
