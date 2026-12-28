@@ -2,7 +2,7 @@ name: iOS Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, live-backend]
   workflow_dispatch:
 
 permissions: { contents: read }
@@ -42,7 +42,12 @@ jobs:
 
       - name: Report errors
         if: always()
-        run: grep -E "error:" build.log | head -40 || echo "NO ERRORS"
+        run: |
+          # also raised as one annotation, which can be read without signing in
+          errors=$(grep -E "error:" build.log | sed "s|$GITHUB_WORKSPACE/||" | sort -u | head -60) || true
+          if [ -z "$errors" ]; then echo "NO ERRORS"; exit 0; fi
+          echo "$errors"
+          echo "::error::${errors//$'\n'/%0A}"
 
       - name: Upload build log
         if: always()
