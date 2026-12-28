@@ -27,16 +27,9 @@ func sportSymbolName(_ sport: String) -> String {
     case "Cricket":     return "figure.cricket"
     case "Basketball":  return "basketball"
     case "Love Island": return "heart.fill"
-    case miniGamesCategory: return "dice"
     default:            return "circle"
     }
 }
-
-/// A category rather than a modal entry point. The dropdown is a Picker, and
-/// anything presented straight out of a Menu selection is swallowed by the
-/// menu's own dismissal, so the games are reached the way every other row in
-/// that menu is reached: by filtering the feed.
-let miniGamesCategory = "Mini Games"
 
 /// Shared closed-state look for the category and sport-filter dropdowns.
 struct DropdownPillLabel: View {
@@ -103,21 +96,9 @@ struct SportDropdown: View {
 struct ForYouView: View {
     @ObservedObject var state: AppState
 
-    // The games are played in the feed, so their view models have to outlive
-    // the pager's redraws. They live here, at the page level, rather than
-    // inside the card: the pager rebuilds its content on every drag frame.
-    @StateObject private var games: MiniGameModels
-    init(state: AppState, rgs: RGSService = MockRGSService()) {
-        self.state = state
-        _games = StateObject(wrappedValue: MiniGameModels(bankroll: state, rgs: rgs))
-    }
-
-    private var cards: [Fixture] { state.fixtures(for: state.currentSport) }
-
-    /// What the pager actually walks: the fixtures for the current category,
-    /// with the mini-games dealt into the For You strand.
+    /// Friends' bets first, each as its own card, then what starts soonest.
     private var slots: [FeedSlot] {
-        FeedSlot.feed(cards: cards, sport: state.currentSport)
+        FeedSlot.feed(state: state)
     }
 
     var body: some View {
@@ -154,72 +135,47 @@ struct ForYouView: View {
                 VerticalPager(count: slots.count, wraps: true, onIndex: { i in
                     guard slots.indices.contains(i) else { return }
                     state.focusColorHex = slots[i].colorHex
-                    // A live round has to be stood down when its card scrolls
-                    // away — the pager keeps every page mounted, so nothing
-                    // else would stop it. Done here rather than by handing the
-                    // cards an `isActive` flag: that makes every page depend on
-                    // the pager's index, and rebuilding them all mid-settle
-                    // strands the scroll between two cards. `suspend` is a
-                    // no-op unless a round is actually running, so this stays
-                    // free on every other swipe.
-                    if slots[i] != .game(.multiplier) { games.crash.suspend() }
                 }) { i in
                     card(for: slots[i])
                 }
                 .id(state.currentSport)
-                // The four pages all stay mounted, so leaving For You by the
-                // nav bar hides a live round without stopping it — the display
-                // link would otherwise keep ticking at sixty frames a second
-                // behind a page nobody is looking at.
-                .onChange(of: state.page) { page in
-                    if page != .forYou { games.crash.suspend() }
-                }
                 .padding(.bottom, 70)
             }
         }
     }
 
-    @ViewBuilder
     private func card(for slot: FeedSlot) -> some View {
-        switch slot {
-        case .fixture(let fixture):
-            SwipeCard(fixture: fixture, state: state)
-        case .game(let game):
-            MiniGameCard(game: game, games: games, state: state)
-        }
+        SwipeCard(fixture: slot.fixture, state: state, selection: slot.selection, who: slot.who)
     }
 }
 
 // MARK: - Feed slots
 
-/// The For You feed is no longer just fixtures, so the pager walks this
-/// instead. Kept as an enum rather than a protocol: there are two cases, they
-/// share no fields, and the pager needs to switch on them anyway.
-enum FeedSlot: Identifiable, Equatable {
-    case fixture(Fixture)
-    case game(MiniGame)
+struct FeedSlot: Identifiable {
+    let fixture: Fixture
+    /// What the friends backed. nil on a fixture none of them has bet on.
+    var selection: String? = nil
+    var who: [String] = []
 
-    static func == (lhs: FeedSlot, rhs: FeedSlot) -> Bool { lhs.id == rhs.id }
+    var id: String { "\(fixture.id):\(selection ?? "")" }
 
-    var id: String {
-        switch self {
-        case .fixture(let f): return "fx:\(f.id)"
-        case .game(let g):    return "mg:\(g.rawValue)"
+    @MainActor
+    static func feed(state: AppState) -> [FeedSlot] {
+        let sport = state.currentSport
+        let fixtures = sport == "For You" ? state.feed : state.feed.filter { $0.sport == sport }
+        var backed: [FeedSlot] = []
+        var plain: [FeedSlot] = []
+        for fixture in fixtures {
+            let bets = state.backers(of: fixture.id).filter { bet in
+                fixture.selections.contains { $0.name == bet.selection }
+            }
+            if bets.isEmpty {
+                plain.append(FeedSlot(fixture: fixture))
+            } else {
+                backed += bets.map { FeedSlot(fixture: fixture, selection: $0.selection, who: $0.who) }
+            }
         }
-    }
-
-    /// Tint the ambient blob field eases toward while this card is centred.
-    /// The games have no team, so they hold the brand stop.
-    var colorHex: String {
-        switch self {
-        case .fixture(let f): return f.colorHex
-        case .game:           return "#A6BE47"
-        }
-    }
-
-    static func feed(cards: [Fixture], sport: String) -> [FeedSlot] {
-        // The games join the feed once they are played on the server.
-        cards.map(FeedSlot.fixture)
+        return Array((backed + plain).prefix(30))
     }
 }
 
@@ -361,6 +317,8 @@ struct VerticalPager<Content: View>: View {
 struct SwipeCard: View {
     let fixture: Fixture
     @ObservedObject var state: AppState
+    var selection: String? = nil
+    var who: [String] = []
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var liked = false
@@ -415,6 +373,24 @@ struct SwipeCard: View {
             }
 
             Spacer(minLength: 8)
+
+            // Like a repost mark: whose bet this is, small, bottom left.
+            if !who.isEmpty {
+                HStack(spacing: 8) {
+                    HStack(spacing: -8) {
+                        ForEach(who.prefix(3), id: \.self) { FriendAvatar(who: $0, size: 28) }
+                    }
+                    Image(systemName: "arrow.2.squarepath")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Brand.brandText(scheme))
+                    Text("\(names) bet this")
+                        .font(zalando(.bold, 12))
+                        .lineLimit(1)
+                }
+                .padding(.bottom, 10)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(names) bet this")
+            }
 
             // Bottom row: the price on the left, the actions on the right,
             // or stacked when large text leaves no room for both.
@@ -478,9 +454,14 @@ struct SwipeCard: View {
         "\(fixture.match) · \(fixture.market) on prpht"
     }
 
+    private var names: String {
+        who.count < 3 ? who.joined(separator: " and ") : "\(who[0]) and \(who.count - 1) others"
+    }
+
     private var headline: (selection: Sel?, text: String) {
+        let backed = fixture.selections.first { $0.name == selection }
         let i = min(fixture.target, fixture.selections.count - 1)
-        return (fixture.selections[i], fixture.match)
+        return (backed ?? fixture.selections[i], fixture.match)
     }
 }
 
@@ -587,9 +568,6 @@ struct CategoryBadge: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 12, height: 12)
-            } else if marketSports.contains(sport) {
-                Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.system(size: 10, weight: .bold))
             } else {
                 Circle()
                     .fill(Color(hexString: colorHex))

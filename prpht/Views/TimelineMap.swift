@@ -11,7 +11,7 @@ import SwiftUI
 
 struct TimelineMap: View {
     let clusters: [FixtureCluster]
-    let watchParties: [String: WatchParty]
+    let watchParties: [String: Party]
     @Binding var expanded: String?
     @Environment(\.colorScheme) private var scheme
 

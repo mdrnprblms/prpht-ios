@@ -3,7 +3,7 @@
 //  prpht
 //
 //  Central observable state: fixtures, bet slip and account from the server.
-//  Friends, group bets and games still run on the built-in demo data.
+//  Friends and group bets are in Backend/Social.swift.
 //
 
 import Foundation
@@ -32,18 +32,6 @@ struct SlipBet: Identifiable, Equatable {
     var stake: Double? = nil
 }
 
-struct HistoryEntry: Identifiable {
-    let id = UUID()
-    let label: String
-    let match: String
-    let odds: Double
-    let stake: Double
-    let won: Bool
-    let returns: Double
-    let type: String
-    let when: Date
-}
-
 enum FeedPage: Int, CaseIterable {
     case forYou = 0, betslip, fixtures, friends
 
@@ -55,20 +43,6 @@ enum FeedPage: Int, CaseIterable {
         case .friends:  return "Friends"
         }
     }
-}
-
-// MARK: - Group bets (sweepstakes)
-
-struct NewGroupBetDraft {
-    var name = ""
-    var customMode = false
-    var customQuestion = ""
-    var customResponses: [String] = []
-    var selectedEvent = 0
-    var invitedFriends: Set<String> = []
-    var phoneNumbers: [String] = []
-    /// Copy of a clip picked from the photo library, in the temp directory.
-    var videoURL: URL? = nil
 }
 
 // MARK: - App state
@@ -99,36 +73,30 @@ final class AppState: ObservableObject {
     @Published private(set) var placedBets: [MyBet] = []
     @Published private(set) var record: MyRecord? = nil
     @Published var balance: Double
-    /// Rounds of the games that still run on the phone alone.
-    @Published var betHistory: [HistoryEntry] = []
 
-    // Social
-    @Published var conversations: [Conversation] = conversationsData
-
-    // MARK: Head-to-head games (see HeadToHead.swift)
-
-    /// Challenges played against a friend, newest first.
-    @Published var matches: [GameMatch] = []
-    /// The match currently open in the head-to-head sheet.
-    @Published var openMatch: GameMatch?
-    /// Drives the "pick a friend" panel.
-    @Published var showChallengePicker = false
-    /// Game the panel opens on, when it was reached from a game card. nil when
-    /// reached from Messages, where the game is picked in the panel too.
-    @Published var invitingGame: MiniGame?
-    @Published var sweepstakes: [Sweepstake] = sweepstakesSeed
-    @Published var joinedSweeps: Set<String> = []
-    @Published var sweepPicks: [String: String] = [:]   // sweepId -> runner
-
-    // New group bet sheet
-    @Published var showNewGroupBet = false
-    /// Clips attached to group bets, by sweep id. Kept here rather than on
-    /// Sweepstake, which lives in the generated DemoData.
-    @Published var sweepVideos: [String: URL] = [:]
-    @Published var newBet = NewGroupBetDraft()
+    // Friends and groups (see Social.swift)
+    @Published var inbox = Inbox()
+    @Published var threads: [String: [ThreadMessage]] = [:]
+    /// The friend whose chat is open.
+    @Published var openThread: String? = nil
+    @Published var sweeps: [Sweep] = []
+    @Published var parties: [Party] = []
+    @Published var friendBets: [FriendsBets.Placed] = []
+    @Published var hideBets = false
+    @Published var outbox: [Outgoing] = []
+    @Published var groupSheet: GroupSheet? = nil
+    @Published var clipURLs: [String: URL] = [:]
+    @Published var photoURLs: [String: URL] = [:]
+    @Published var namePrompt: NamePrompt? = nil
+    var inviteCode: String? = nil
+    var photoSigned: [String: Date] = [:]
+    var uploaded: Set<String> = []
+    var seen: (unread: Int, requests: Int)? = nil
+    var running: Set<String> = []
+    var sending: Task<Void, Never>? = nil
 
     private var toastTask: Task<Void, Never>? = nil
-    private let api = API.shared
+    let api = API.shared
     private let onSignedOut: () -> Void
     /// Reused while the same slip is being retried, so it cannot charge twice.
     private var slipKey: (slip: String, key: String)? = nil
@@ -157,6 +125,8 @@ final class AppState: ObservableObject {
             async let fixtures: Void = loadBoard()
             try await refreshAccount()
             try await fixtures
+            try await loadInbox()
+            try await loadGroups()
         } catch {
             if api.session == nil { return onSignedOut() }
             showToast(explain(error))
@@ -198,6 +168,8 @@ final class AppState: ObservableObject {
     func fixture(id: String) -> Fixture? {
         feed.first { $0.id == id }
     }
+
+    func signedOut() { onSignedOut() }
 
     // MARK: Signing out and the account
 
@@ -351,56 +323,5 @@ final class AppState: ObservableObject {
                 try? await loadBoard()
             }
         }
-    }
-
-    // MARK: Conversations
-
-    /// Preview of a thread's last message. The bet flag is returned rather than
-    /// baked into the string so the row can mark it with a symbol.
-    func lastLine(_ c: Conversation) -> (text: String, isBet: Bool) {
-        guard let m = c.msgs.last else { return ("", false) }
-        return m.kindBet ? (m.line, true) : (m.text, false)
-    }
-
-    // MARK: Group bets
-
-    func join(_ s: Sweepstake, pick runner: String) {
-        guard !joined(s) else { return }
-        joinedSweeps.insert(s.id)
-        sweepPicks[s.id] = runner
-        sweepstakes.appendTo(id: s.id) { $0.entrants.append(SweepEntrant(who: "You")) }
-        showToast("You're in · \(runner)")
-    }
-
-    func joined(_ s: Sweepstake) -> Bool { joinedSweeps.contains(s.id) }
-
-    func createGroupBet() {
-        let runners = newBet.customMode
-            ? newBet.customResponses
-            : sweepEvents[newBet.selectedEvent].runners
-        let event = newBet.customMode ? newBet.customQuestion : sweepEvents[newBet.selectedEvent].event
-        let name = newBet.name.isEmpty ? event : newBet.name
-        let id = "s\(UUID().uuidString.prefix(6))"
-        var entrants = newBet.invitedFriends.map { SweepEntrant(who: $0) }
-        entrants.append(SweepEntrant(who: "You"))
-        sweepstakes.insert(Sweepstake(id: id, name: name, host: "You", event: event,
-                                      runners: runners.isEmpty ? ["TBD"] : runners,
-                                      entrants: entrants, status: "open"), at: 0)
-        let count = newBet.invitedFriends.count + newBet.phoneNumbers.count
-        let clip = newBet.videoURL
-        if let clip { sweepVideos[id] = clip }
-        newBet = NewGroupBetDraft()
-        showNewGroupBet = false
-        showToast("Group bet created · \(count) invited"
-                  + (clip == nil ? "" : " · clip attached"))
-    }
-}
-
-extension Array where Element == Sweepstake {
-    subscript(id key: String) -> Sweepstake? {
-        get { firstIndex(where: { $0.id == key }).map { self[$0] } }
-    }
-    mutating func appendTo(id key: String, _ mutate: (inout Sweepstake) -> Void) {
-        if let i = firstIndex(where: { $0.id == key }) { mutate(&self[i]) }
     }
 }

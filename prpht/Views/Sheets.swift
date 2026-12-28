@@ -2,8 +2,7 @@
 //  Sheets.swift
 //  prpht
 //
-//  Modal sheets: account, prediction-market history graph, new group bet,
-//  chat thread. All slide up from the bottom (iOS sheet default).
+//  The account sheet.
 //
 
 import SwiftUI
@@ -98,6 +97,14 @@ struct AccountSheet: View {
                                 .foregroundStyle(movement.amount > 0 ? Brand.winGreen : Color.red)
                         }
                     }
+                }
+
+                Section {
+                    Toggle("Show friends my bets", isOn: Binding(get: { !state.hideBets },
+                                                                 set: { state.setHideBets(!$0) }))
+                        .tint(Brand.accent(scheme))
+                } footer: {
+                    Text("On their fixtures page, without the stake.")
                 }
 
                 Section("Appearance") {
@@ -204,92 +211,4 @@ struct BetRow: View {
         }
     }
 }
-
-// MARK: - Chat thread
-
-struct ThreadView: View {
-    let convo: Conversation
-    /// Passed in rather than fetched from a shared holder: the holder built a
-    /// second AppState, so a bet copied out of a thread landed in a slip that
-    /// nothing on screen was showing.
-    @ObservedObject var state: AppState
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                ForEach(Array(convo.msgs.enumerated()), id: \.offset) { _, m in
-                    if m.kindBet {
-                        BetBubble(msg: m, state: state)
-                    } else {
-                        TextBubble(msg: m, colorHex: convo.colorHex)
-                    }
-                }
-            }
-            .padding(12)
-        }
-        .navigationTitle(convo.who)
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-struct TextBubble: View {
-    let msg: ChatMsg
-    let colorHex: String
-
-    var body: some View {
-        HStack {
-            if msg.fromMe { Spacer(minLength: 60) }
-            Text(msg.text)
-                .font(zalando(.regular, 14))
-                .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(msg.fromMe ? Color(hexString: colorHex).opacity(0.85) : Color.primary.opacity(0.07))
-                )
-                .foregroundStyle(msg.fromMe ? .white : .primary)
-            if !msg.fromMe { Spacer(minLength: 60) }
-        }
-    }
-}
-
-struct BetBubble: View {
-    let msg: ChatMsg
-    @ObservedObject var state: AppState
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        HStack {
-            if msg.fromMe { Spacer(minLength: 40) }
-            VStack(alignment: .leading, spacing: 6) {
-                Label("\(msg.match)", systemImage: "trophy")
-                    .font(zalando(.bold, 11))
-                    .foregroundStyle(Brand.brandText(scheme))
-                Text(msg.line).font(zalando(.semibold, 13))
-                HStack {
-                    Button {
-                        let sel = Sel(name: msg.selection, odds: msg.odds, line: msg.line)
-                        withAnimation { state.placeBet(fixtureId: msg.matchId, sel: sel) }
-                    } label: {
-                        Text(state.isPlaced(fixtureId: msg.matchId, selName: msg.selection)
-                             ? "On slip ✓" : "£1 bet \(msg.selection)")
-                            .font(zalando(.bold, 11))
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(Capsule().fill(Brand.accent(scheme)))
-                            .foregroundStyle(Brand.onAccent)
-                    }
-                    .buttonStyle(SquishButtonStyle())
-                    Spacer()
-                    Text(fractionalOdds(msg.odds)).font(zalando(.black, 12))
-                }
-            }
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Brand.sageLight))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Brand.sageBorder))
-            .frame(maxWidth: 300)
-            if !msg.fromMe { Spacer(minLength: 40) }
-        }
-    }
-}
-
 

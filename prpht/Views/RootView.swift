@@ -26,7 +26,7 @@ struct RootView: View {
             // The betslip sheet stops at 0.85 and leaves the field showing, so
             // it is deliberately not in here; these two cover it outright.
             BlobBackgroundView(teamColor: currentTeamColor,
-                               paused: state.openMatch != nil || state.showNewGroupBet)
+                               paused: state.groupSheet != nil)
                 .ignoresSafeArea()
 
             // All four stay mounted and are cross-faded rather than rebuilt, so
@@ -56,36 +56,19 @@ struct RootView: View {
             .zIndex(1)
             .animation(.spring(response: 0.35, dampingFraction: 0.85), value: state.slipBarVisible)
         }
-        .task { await state.refresh() }
-        .onChange(of: phase) { phase in
-            if phase == .active { Task { await state.refresh() } }
+        // Read again each time the app comes back, then keep up while it is open.
+        .task(id: phase) {
+            guard phase == .active else { return }
+            await state.refresh()
+            await state.keepUpToDate()
         }
-        // Head-to-head panels. Overlays, not sheets — see the note above the
-        // betslip sheet: a second sheet on this branch never presents.
-        // Both animations sit inside their own overlay rather than on the
-        // chain. Hung off the outer view they applied to everything above them
-        // — the field and all four pages — so opening a match animated the
-        // whole app, and anything else that changed in the same update got
-        // dragged into the spring with it.
-        .overlay {
-            ZStack {
-                if state.showChallengePicker {
-                    ChallengePickerOverlay(state: state)
-                        .transition(.opacity)
-                }
-            }
-            .animation(.easeInOut(duration: 0.2), value: state.showChallengePicker)
-            .zIndex(3)
-        }
-        .overlay {
-            ZStack {
-                if let match = state.openMatch {
-                    HeadToHeadOverlay(state: state, match: match)
-                        .transition(reduceMotion ? .opacity : .move(edge: .bottom))
-                }
-            }
-            .animation(.spring(response: 0.36, dampingFraction: 0.86), value: state.openMatch?.id)
-            .zIndex(4)
+        .task { await state.loadExtras() }
+        .alert(state.namePrompt?.title ?? "", isPresented: Binding(get: { state.namePrompt != nil },
+                                                                   set: { if !$0 { state.namePrompt = nil } })) {
+            Button("Yes") { state.acceptNamePrompt() }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text(state.namePrompt?.message ?? "")
         }
         .overlay(alignment: .top) {
             if let toast = state.toast {
@@ -95,9 +78,9 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: state.toast)
-        // Group bet sheet slides UP from the bottom.
-        .sheet(isPresented: $state.showNewGroupBet) {
-            NewGroupBetSheet(state: state)
+        // One sheet for group bets and events, sliding up from the bottom.
+        .sheet(item: $state.groupSheet) { sheet in
+            GroupSheetView(state: state, sheet: sheet)
         }
     }
 
@@ -173,6 +156,12 @@ struct PageNavBar: View {
                     RoundedRectangle(cornerRadius: 8)
                         .fill(active ? Brand.accent(scheme) : .clear)
                 )
+                .overlay(alignment: .topTrailing) {
+                    if p == .friends && state.hasNews {
+                        Circle().fill(Color.red).frame(width: 7, height: 7)
+                            .accessibilityLabel("Something new")
+                    }
+                }
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
@@ -181,8 +170,7 @@ struct PageNavBar: View {
     /// Centre create (+) button — opens the group bet sheet.
     private var plusButton: some View {
         Button {
-            state.newBet = NewGroupBetDraft()
-            state.showNewGroupBet = true
+            state.groupSheet = .newSweep(event: nil)
         } label: {
             Image(systemName: "plus")
                 .font(zalando(.bold, 18))

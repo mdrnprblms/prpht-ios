@@ -8,7 +8,6 @@
 //
 
 import SwiftUI
-import EventKit
 
 // MARK: - Model
 
@@ -25,25 +24,32 @@ struct FixtureCluster: Identifiable {
     }
 }
 
-struct WatchParty {
-    let venue: String
-    let when: String
-    var going: [String]
-    let match: String
-    let invited: [String]
-}
-
-let partyVenues = ["The Crown & Anchor", "Mine – big telly",
-                   "The Dog House", "Priya’s place", "The Railway Tavern"]
-
 // MARK: - Clustering
 
-extension FriendBet {
-    /// The next fixtures to kick off, soonest first, which the map draws at
-    /// the bottom and climbs from. Friends' bets join them with the friends
-    /// pages.
-    static func runInClusters(_ fixtures: [Fixture]) -> [FixtureCluster] {
-        fixtures.prefix(40).map { FixtureCluster(id: $0.id, info: $0, match: $0.match, bets: []) }
+/// The next fixtures to kick off and any a friend has bet on, soonest first,
+/// which the map draws at the bottom and climbs from. Your own events sit among them.
+@MainActor
+func runInClusters(_ state: AppState) -> [FixtureCluster] {
+    let now = Date()
+    var out: [FixtureCluster] = []
+    for (i, fixture) in state.feed.prefix(300).enumerated() {
+        let bets = state.friendBets.filter { $0.event == fixture.id }.map {
+            FriendBet(who: $0.name, matchId: fixture.id, selection: $0.selection,
+                      match: fixture.match, odds: $0.price)
+        }
+        let party = state.parties.contains { $0.event == fixture.id }
+        if i < 12 || !bets.isEmpty || party {
+            out.append(FixtureCluster(id: fixture.id, info: fixture, match: fixture.match, bets: bets))
+        }
+    }
+    for party in state.parties where !out.contains(where: { $0.id == party.event }) {
+        guard let starts = serverDate(party.starts), starts > now else { continue }
+        let info = Fixture(id: party.event, sport: "", colorHex: "#A6BE47", league: "", time: party.starts,
+                           match: party.match, market: "", selections: [], target: 0)
+        out.append(FixtureCluster(id: party.event, info: info, match: party.match, bets: []))
+    }
+    return out.sorted {
+        (serverDate($0.info.time) ?? .distantFuture) < (serverDate($1.info.time) ?? .distantFuture)
     }
 }
 
@@ -52,10 +58,12 @@ extension FriendBet {
 struct FixturesTimelineView: View {
     @ObservedObject var state: AppState
     @State private var expanded: String? = nil
-    @State private var watchParties: [String: WatchParty] = [:]
     @Environment(\.colorScheme) private var scheme
 
-    private var clusters: [FixtureCluster] { FriendBet.runInClusters(state.feed) }
+    private var clusters: [FixtureCluster] { runInClusters(state) }
+    private var watchParties: [String: Party] {
+        Dictionary(state.parties.map { ($0.event, $0) }, uniquingKeysWith: { first, _ in first })
+    }
 
     private let bottomAnchor = "run-in-foot"
     @State private var didAnchor = false
@@ -110,10 +118,8 @@ struct FixturesTimelineView: View {
             if let id = expanded, let row = cluster(id) {
                 ExpandedFixtureCard(
                     cluster: row,
-                    party: watchParties[id],
+                    parties: state.parties.filter { $0.event == id },
                     state: state,
-                    organise: { organiseParty(id) },
-                    toggleGoing: { toggleGoing(id) },
                     close: { withAnimation { expanded = nil } }
                 )
                 .transition(.opacity)
@@ -121,61 +127,21 @@ struct FixturesTimelineView: View {
         }
     }
 
-    /// Sits under the foot of the map, which is where the page opens, and
-    /// explains the (+) in the nav bar.
+    /// Sits under the foot of the map, which is where the page opens.
     private var footerHint: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "plus.circle")
-                .font(.system(size: 11, weight: .bold))
-            Text("Add a custom bet to create a private event")
-                .font(zalando(.semibold, 11))
+        Button {
+            state.groupSheet = .newParty(event: nil)
+        } label: {
+            Label("Add an event", systemImage: "plus.circle")
+                .font(zalando(.semibold, 12))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity)
-        .padding(.top, 4)
+        .buttonStyle(.plain)
     }
 
     private func cluster(_ id: String) -> FixtureCluster? {
         clusters.first { $0.id == id }
     }
 
-    // Watch-party actions -------------------------------------------------
-
-    private func organiseParty(_ id: String) {
-        guard let row = cluster(id) else { return }
-        let venue = partyVenues.randomElement() ?? "The Crown & Anchor"
-        watchParties[id] = WatchParty(venue: venue, when: row.info.time,
-                                      going: ["You"], match: row.match,
-                                      invited: row.people)
-        createPartyChat(id, row: row)
-        state.showToast("Watch party created · \(row.people.count) invited")
-    }
-
-    private func toggleGoing(_ id: String) {
-        guard var p = watchParties[id] else { return }
-        if let i = p.going.firstIndex(of: "You") {
-            p.going.remove(at: i)
-            state.showToast("Left the watch party")
-        } else {
-            p.going.append("You")
-            state.showToast("You're going")
-        }
-        watchParties[id] = p
-    }
-
-    private func createPartyChat(_ id: String, row: FixtureCluster) {
-        let chatId = "wp-\(id)"
-        guard !state.conversations.contains(where: { $0.id == chatId }) else { return }
-        let sys = ChatMsg(fromMe: false, kindBet: false, matchId: "", selection: "",
-                          match: "", odds: 0, line: "",
-                          text: "Watch party at \(watchParties[id]?.venue ?? "") · \(row.info.time)",
-                          t: "now")
-        let reply = ChatMsg(fromMe: false, kindBet: false, matchId: "", selection: "",
-                            match: "", odds: 0, line: "",
-                            text: row.people.first.map { "\($0): in" } ?? "in", t: "now")
-        let convo = Conversation(id: chatId, who: row.match,
-                                 colorHex: row.info.colorHex,
-                                 msgs: [sys, reply])
-        state.conversations.insert(convo, at: 0)
-    }
 }

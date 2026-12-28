@@ -10,6 +10,33 @@ import Foundation
 
 // MARK: - Model
 
+struct Sel {
+    let name: String
+    let odds: Double
+    let line: String
+}
+
+struct Fixture {
+    let id: String
+    let sport: String
+    let colorHex: String
+    let league: String
+    let time: String
+    let match: String
+    let market: String
+    let selections: [Sel]
+    let target: Int
+}
+
+/// A friend's open bet on a fixture.
+struct FriendBet {
+    let who: String
+    let matchId: String
+    let selection: String
+    let match: String
+    let odds: Double
+}
+
 /// One tappable price. `label` is what the button shows — short, so a
 /// three-across row still fits. `sel` is what lands on the slip: derived
 /// markets qualify the name with their market, both so the slip reads

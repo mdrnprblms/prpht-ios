@@ -177,6 +177,53 @@ final class API {
 
     func forget() { save(nil) }
 
+    // MARK: Files
+
+    /// Paths come from other members and the request carries this member's
+    /// sign-in, so only "folder/file.ext" may go in the address.
+    private func plain(_ path: String) throws -> String {
+        let shape = #"^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\.[A-Za-z0-9_]+$"#
+        guard path.range(of: shape, options: .regularExpression) != nil else {
+            throw APIError(status: 0, message: "That file is not available")
+        }
+        return path
+    }
+
+    func upload(_ path: String, data: Data, type: String, bucket: String) async throws {
+        guard let url = URL(string: "\(Server.url)/storage/v1/object/\(bucket)/\(try plain(path))") else {
+            throw APIError(status: 0, message: "The upload did not work")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue(Server.key, forHTTPHeaderField: "apikey")
+        request.setValue(type, forHTTPHeaderField: "Content-Type")
+        if let token = try await accessToken() {
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        }
+        let (reply, response) = try await URLSession.shared.upload(for: request, from: data)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let said = ((try? JSONSerialization.jsonObject(with: reply)) as? [String: Any])?["message"] as? String
+            // the database allows so many a day; the storage service words that as a broken rule
+            let message = said?.contains("row-level security") == true
+                ? "That is enough uploads for today. Try again tomorrow."
+                : said ?? "The upload did not work"
+            throw APIError(status: status, message: message)
+        }
+    }
+
+    /// A short-lived address for a file in a private bucket.
+    func signed(_ path: String, bucket: String) async throws -> URL {
+        let data = try await send("POST", "/storage/v1/object/sign/\(bucket)/\(try plain(path))",
+                                  body: ["expiresIn": 3600], token: try await accessToken())
+        let said = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard let part = said?["signedURL"] as? String,
+              let url = URL(string: Server.url + "/storage/v1" + part) else {
+            throw APIError(status: 0, message: "That file is not available")
+        }
+        return url
+    }
+
     // MARK: Database
 
     /// A database function, returning its reply as it came.
