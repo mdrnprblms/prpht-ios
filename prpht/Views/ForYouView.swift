@@ -16,6 +16,7 @@ import SwiftUI
 func sportSymbolName(_ sport: String) -> String {
     switch sport {
     case "For You":     return "sparkles"
+    case "Mini games":  return "dice"
     case "Politics":    return "building.columns"
     case "Gaming":      return "gamecontroller"
     case "Energy":      return "bolt"
@@ -75,7 +76,7 @@ struct SportDropdown: View {
             // A Picker inside the menu gets the selected-row checkmark and
             // the dismissal behaviour for free.
             Picker("Category", selection: $state.currentSport) {
-                ForEach(["For You"] + state.sports, id: \.self) { sport in
+                ForEach(["For You"] + state.sports + [FeedSlot.games], id: \.self) { sport in
                     Label(sport, systemImage: sportSymbolName(sport))
                         .tag(sport)
                 }
@@ -124,7 +125,9 @@ struct ForYouView: View {
             // Bars stay compact, as system bars do; the content below scales.
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
 
-            if slots.isEmpty {
+            if state.currentSport == FeedSlot.games {
+                GameMenu(state: state)
+            } else if slots.isEmpty {
                 Spacer()
                 Text(state.loadingBoard ? "Loading fixtures" : "Nothing is open to bet on")
                     .foregroundStyle(.secondary)
@@ -144,21 +147,34 @@ struct ForYouView: View {
         }
     }
 
+    @ViewBuilder
     private func card(for slot: FeedSlot) -> some View {
-        SwipeCard(fixture: slot.fixture, state: state, selection: slot.selection, who: slot.who)
+        if let game = slot.game {
+            GameCard(kind: game, state: state)
+        } else if let fixture = slot.fixture {
+            SwipeCard(fixture: fixture, state: state, selection: slot.selection, who: slot.who)
+        }
     }
 }
 
 // MARK: - Feed slots
 
 struct FeedSlot: Identifiable {
-    let fixture: Fixture
+    static let games = "Mini games"
+
+    var fixture: Fixture? = nil
+    /// A game dealt in between the bets.
+    var game: GameKind? = nil
     /// What the friends backed. nil on a fixture none of them has bet on.
     var selection: String? = nil
     var who: [String] = []
 
-    var id: String { "\(fixture.id):\(selection ?? "")" }
-    var colorHex: String { fixture.colorHex }
+    var id: String { game.map { "game-\($0.rawValue)" } ?? "\(fixture?.id ?? ""):\(selection ?? "")" }
+    var colorHex: String { fixture?.colorHex ?? "#A6BE47" }
+
+    /// Dealt once a visit, so cards stay put while being scrolled.
+    private static let deck = GameKind.allCases.shuffled()
+    private static let gaps = (0..<24).map { _ in Int.random(in: 3...5) }
 
     @MainActor
     static func feed(state: AppState) -> [FeedSlot] {
@@ -176,7 +192,55 @@ struct FeedSlot: Identifiable {
                 backed += bets.map { FeedSlot(fixture: fixture, selection: $0.selection, who: $0.who) }
             }
         }
-        return Array((backed + plain).prefix(30))
+        let cards = Array((backed + plain).prefix(30))
+        guard sport == "For You", !cards.isEmpty else { return cards }
+        // a game every few cards, never first
+        var mixed: [FeedSlot] = []
+        var dealt = 0
+        var next = gaps[0]
+        for (i, card) in cards.enumerated() {
+            mixed.append(card)
+            if i + 1 == next && dealt < deck.count {
+                mixed.append(FeedSlot(game: deck[dealt]))
+                dealt += 1
+                next += gaps[dealt % gaps.count]
+            }
+        }
+        if dealt == 0 { mixed.append(FeedSlot(game: deck[0])) }
+        return mixed
+    }
+}
+
+/// A game in the For You feed.
+struct GameCard: View {
+    let kind: GameKind
+    @ObservedObject var state: AppState
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Text("Mini game")
+                    .font(zalando(.bold, 11))
+                    .foregroundStyle(Brand.brandText(scheme))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Capsule().fill(Brand.sageLight))
+                Spacer()
+                Text(kind.solo ? (kind.friends ? "Computer or a friend" : "Against the house") : "Against a friend")
+                    .font(zalando(.semibold, 11))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: kind.symbol)
+                .font(.system(size: 72, weight: .semibold))
+                .foregroundStyle(Brand.brandText(scheme))
+                .accessibilityHidden(true)
+            Text(kind.title).font(zalando(.black, 30)).multilineTextAlignment(.center)
+            RulesText(text: kind.rules)
+            Spacer()
+            GameButton(title: kind.solo ? "Play" : "Challenge a friend") { state.gameRoute = .game(kind) }
+        }
+        .padding(24)
     }
 }
 

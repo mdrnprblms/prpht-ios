@@ -98,9 +98,10 @@ extension AppState {
                 if openThread != nil {
                     try await loadThread()
                     try await loadInbox()
-                } else if ticks % 2 == 0 {
+                } else if ticks % 2 == 0 || gameRoute != nil {
                     try await loadInbox()
                 }
+                if ticks % (gameRoute != nil ? 2 : 4) == 0 { try await loadGames() }
                 if let id = openSheetSweep {
                     try await loadSweep(id)
                 } else if let id = openSheetParty {
@@ -130,6 +131,7 @@ extension AppState {
 
     var hasNews: Bool {
         !inbox.incoming.isEmpty || inbox.friends.contains { $0.unread > 0 }
+            || contests.contains { $0.waitingOnMe }
     }
 
     // MARK: Doing things

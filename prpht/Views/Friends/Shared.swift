@@ -27,14 +27,46 @@ struct ZCircle: View {
     }
 }
 
-/// A person, wherever one is shown.
+/// A person, wherever one is shown: their picture, or their initial, with the
+/// founding tester frame round it if they wear it.
+@MainActor
 struct FriendAvatar: View {
     let who: String
     var size: CGFloat = 36
+    @ObservedObject private var faces = Faces.shared
 
     var body: some View {
-        ZCircle(letter: String(who.prefix(1)).uppercased(), colorHex: "#A6BE47", size: size)
-            .accessibilityHidden(true)
+        let face = faces.face(who)
+        let initial = ZCircle(letter: String((face?.name ?? who).prefix(1)).uppercased(),
+                              colorHex: "#A6BE47", size: size)
+        Group {
+            if let url = faces.url(face) {
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    initial
+                }
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+            } else {
+                initial
+            }
+        }
+        .overlay {
+            if face?.frame == true {
+                Circle().strokeBorder(Brand.winGreen, lineWidth: max(2, size * 0.07))
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if face?.frame == true {
+                Text("£")
+                    .font(.custom(ZFont.black, fixedSize: size * 0.2))
+                    .foregroundStyle(Brand.onAccent)
+                    .frame(width: size * 0.34, height: size * 0.34)
+                    .background(Circle().fill(Brand.whiteGrape))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

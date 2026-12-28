@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import PhotosUI
 
 // MARK: - Account
 
@@ -27,6 +28,11 @@ struct AccountSheet: View {
     @State private var confirmDelete = false
     @State private var enterCode = false
     @State private var code = ""
+    @State private var picked: PhotosPickerItem? = nil
+    @State private var saving = false
+    @State private var safer: SaferPlay? = nil
+    @State private var breakDays: Int? = nil
+    @ObservedObject private var faces = Faces.shared
 
     private var account: MyAccount { state.account }
 
@@ -35,8 +41,7 @@ struct AccountSheet: View {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        ZCircle(letter: String(account.displayName.prefix(1)).uppercased(),
-                                colorHex: "#A6BE47", size: 54)
+                        FriendAvatar(who: "You", size: 54)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(account.displayName).font(zalando(.bold, 17))
                             Text("@\(account.username) · Member since \(shortDate(account.joined))")
@@ -44,6 +49,16 @@ struct AccountSheet: View {
                         }
                     }
                     .padding(.vertical, 4)
+                    PhotosPicker(selection: $picked, matching: .images) {
+                        Text(saving ? "Saving…" : faces.mine?.photo == nil ? "Add a photo" : "Change photo")
+                    }
+                    .disabled(saving)
+                    if faces.mine?.photo != nil {
+                        Button("Remove photo", role: .destructive) { Task { await state.setPhoto(nil) } }
+                    }
+                    Toggle("Founding tester frame", isOn: Binding(get: { faces.mine?.frame == true },
+                                                                  set: { on in Task { await state.setFrame(on) } }))
+                        .tint(Brand.accent(scheme))
                 }
 
                 Section {
@@ -73,6 +88,10 @@ struct AccountSheet: View {
                     } footer: {
                         Text("Finished bets, games, head to head and group bets. Refunds and ties count neither way.")
                     }
+                }
+
+                if let safer {
+                    saferSections(safer)
                 }
 
                 Section("Your bets") {
@@ -148,8 +167,41 @@ struct AccountSheet: View {
                         .foregroundStyle(Brand.brandText(scheme))
                 }
             }
-            .refreshable { await state.refresh() }
-            .task { try? await state.refreshAccount() }
+            .refreshable {
+                await state.refresh()
+                safer = await state.saferPlay()
+            }
+            .task {
+                try? await state.refreshAccount()
+                await Faces.shared.load(state.api)
+                safer = await state.saferPlay()
+            }
+            .onChange(of: picked) { item in
+                guard let item else { return }
+                saving = true
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self) {
+                        await state.setPhoto(data)
+                    } else {
+                        state.showToast("That photo could not be read")
+                    }
+                    picked = nil
+                    saving = false
+                }
+            }
+            .alert("Pause betting for \(breakDays == 1 ? "24 hours" : "\(breakDays ?? 0) days")?",
+                   isPresented: Binding(get: { breakDays != nil }, set: { if !$0 { breakDays = nil } })) {
+                Button("Pause betting", role: .destructive) {
+                    guard let days = breakDays else { return }
+                    Task {
+                        await state.takeBreak(days: days)
+                        safer = await state.saferPlay()
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("You cannot cancel it early.")
+            }
             .alert("Delete your account?", isPresented: $confirmDelete) {
                 Button("Email me a code", role: .destructive) {
                     Task { enterCode = await state.emailDeletionCode() }
@@ -169,6 +221,60 @@ struct AccountSheet: View {
             } message: {
                 Text("Entering it here deletes your account.")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func saferSections(_ s: SaferPlay) -> some View {
+        Section("Safer play") {
+            LabeledContent("Staked today", value: pounds(s.stakedToday))
+            if let limit = s.limit {
+                LabeledContent("Daily stake limit", value: pounds(limit))
+                Button("Turn off the limit") {
+                    Task {
+                        await state.liftLimit()
+                        safer = await state.saferPlay()
+                    }
+                }
+            }
+        }
+        Section {
+            netRow("Last 7 days", s.net7d)
+            netRow("Last 30 days", s.net30d)
+            netRow("All time", s.netAll)
+        } header: {
+            Text("Up or down")
+        } footer: {
+            Text("Money returned to you, less money staked. Stakes still open count as staked.")
+        }
+        Section {
+            if let until = s.pausedUntil {
+                LabeledContent("Betting paused", value: "until " + (serverDate(until)?
+                    .formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()) ?? ""))
+            } else {
+                Button("Pause betting for 24 hours") { breakDays = 1 }
+                Button("Pause betting for 7 days") { breakDays = 7 }
+                Button("Pause betting for 30 days") { breakDays = 30 }
+            }
+        } header: {
+            Text("Take a break")
+        } footer: {
+            Text("A pause stops new stakes. It cannot be cancelled early.")
+        }
+        Section("About") {
+            if let url = URL(string: Server.linkPage + "terms.html") {
+                Link("Beta terms", destination: url)
+            }
+            if let url = URL(string: Server.linkPage + "privacy.html") {
+                Link("Privacy notice", destination: url)
+            }
+        }
+    }
+
+    private func netRow(_ label: String, _ amount: Int) -> some View {
+        LabeledContent(label) {
+            Text((amount > 0 ? "+" : amount < 0 ? "-" : "") + pounds(abs(amount)))
+                .foregroundStyle(amount > 0 ? Brand.winGreen : amount < 0 ? Color.red : Color.primary)
         }
     }
 

@@ -250,6 +250,17 @@ final class API {
         }
     }
 
+    /// Like `sure`, for a call whose reply is needed.
+    func ask<T: Decodable>(_ function: String, _ args: [String: Any?],
+                           as type: T.Type = T.self) async throws -> T {
+        do {
+            return try await rpc(function, args)
+        } catch is URLError {
+            try await Task.sleep(nanoseconds: 800_000_000)
+            return try await rpc(function, args)
+        }
+    }
+
     func get<T: Decodable>(_ path: String, as type: T.Type = T.self) async throws -> T {
         let data = try await send("GET", "/rest/v1/" + path, token: try await accessToken())
         return try decoder.decode(T.self, from: data)

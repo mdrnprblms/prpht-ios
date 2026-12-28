@@ -26,7 +26,7 @@ struct ChatView: View {
         let sent: String
         var sweepId: Int? = nil
         var partyId: Int? = nil
-        var challenge = false
+        var matchId: Int? = nil
     }
 
     private var lines: [Line] {
@@ -34,7 +34,7 @@ struct ChatView: View {
         case .friend(let id):
             return (state.threads[id] ?? []).map {
                 Line(id: $0.id, mine: $0.mine, name: nil, body: $0.body ?? "", deleted: $0.deleted,
-                     sent: $0.createdAt, sweepId: $0.sweepId, partyId: $0.partyId, challenge: $0.matchId != nil)
+                     sent: $0.createdAt, sweepId: $0.sweepId, partyId: $0.partyId, matchId: $0.matchId)
             }
         case .sweep(let id):
             return groupLines(state.sweeps.first { $0.id == id }?.chat ?? [])
@@ -108,7 +108,9 @@ struct ChatView: View {
                 if let name = line.name {
                     Text(name).font(zalando(.bold, 10)).foregroundStyle(.secondary)
                 }
-                if line.sweepId != nil || line.partyId != nil {
+                if let id = line.matchId, !line.deleted {
+                    challengeCard(id)
+                } else if line.sweepId != nil || line.partyId != nil {
                     card(line)
                 } else {
                     bubble(line)
@@ -123,8 +125,6 @@ struct ChatView: View {
         Group {
             if line.deleted {
                 Text("Message deleted").italic().foregroundStyle(.secondary)
-            } else if line.challenge {
-                Label("Head to head challenge", systemImage: "person.2.fill")
             } else {
                 Text(line.body)
             }
@@ -134,7 +134,7 @@ struct ChatView: View {
         .background(RoundedRectangle(cornerRadius: 14)
             .fill(line.mine ? Brand.accent(scheme).opacity(0.3) : Color.primary.opacity(0.07)))
         .contextMenu {
-            if !line.deleted && !line.challenge {
+            if !line.deleted {
                 if line.mine {
                     Button(role: .destructive) { unsay(line.id) } label: {
                         Label("Delete for everyone", systemImage: "trash")
@@ -144,6 +144,25 @@ struct ChatView: View {
                 }
             }
         }
+    }
+
+    private func challengeCard(_ id: Int) -> some View {
+        let match = state.inbox.matches?.first { $0.id == id }
+        let kind = match.flatMap { GameKind(rawValue: $0.game) }
+        return VStack(alignment: .leading, spacing: 8) {
+            Label(kind?.title ?? "Head to head challenge", systemImage: kind?.symbol ?? "person.2.fill")
+                .font(zalando(.bold, 11))
+                .foregroundStyle(Brand.brandText(scheme))
+            if let match {
+                Text("\(pounds(match.stake)) each · \(match.statusLine)").font(zalando(.semibold, 13))
+                SmallButton(title: match.waitingOnMe ? "Play" : "View", filled: true) {
+                    state.gameRoute = .match(id)
+                }
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Brand.sageLight))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Brand.sageBorder))
     }
 
     /// An invitation to a group bet or an event.
@@ -241,6 +260,7 @@ struct ThreadPane: View {
                         .font(zalando(.regular, 10)).foregroundStyle(.secondary)
                 }
                 Spacer()
+                SmallButton(title: "Play") { state.gameRoute = .pick(friend: friend.id) }
                 Menu {
                     Button { reporting = true } label: { Label("Report", systemImage: "flag") }
                     Button(role: .destructive) { confirmBlock = true } label: {

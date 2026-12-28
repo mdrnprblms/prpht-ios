@@ -42,6 +42,7 @@ struct Inbox: Decodable, Equatable {
     var incoming: [Person] = []
     var outgoing: [Person] = []
     var blocked: [Person] = []
+    var matches: [ServerMatch]? = nil
 }
 
 struct ThreadMessage: Decodable, Identifiable, Equatable {

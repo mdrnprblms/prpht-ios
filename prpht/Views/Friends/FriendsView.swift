@@ -36,6 +36,10 @@ struct FriendsView: View {
         HStack(spacing: 8) {
             SmallButton(title: "+ Group bet") { state.groupSheet = .newSweep(event: nil) }
             SmallButton(title: "+ Event") { state.groupSheet = .newParty(event: nil) }
+            SmallButton(title: "+ Game") {
+                state.currentSport = FeedSlot.games
+                state.page = .forYou
+            }
             Spacer()
             BalancePill(state: state)
             AccountButton(state: state)
@@ -69,6 +73,12 @@ struct FriendsView: View {
                             SmallButton(title: "Decline") { state.respond(to: person, accept: false) }
                         }
                     }
+                }
+            }
+
+            if !waiting.isEmpty {
+                Section("Waiting on you") {
+                    ForEach(waiting) { ContestRow(state: state, contest: $0.contest, showGame: true) }
                 }
             }
 
@@ -128,6 +138,10 @@ struct FriendsView: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .refreshable { await state.refresh() }
+    }
+
+    private var waiting: [ContestItem] {
+        state.items(state.contests.filter { $0.waitingOnMe })
     }
 
     private var sortedSweeps: [Sweep] {

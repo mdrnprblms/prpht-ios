@@ -16,6 +16,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var minutesOn = 0
 
     init(account: MyAccount, onSignedOut: @escaping () -> Void) {
         _state = StateObject(wrappedValue: AppState(account: account, onSignedOut: onSignedOut))
@@ -26,7 +27,7 @@ struct RootView: View {
             // The betslip sheet stops at 0.85 and leaves the field showing, so
             // it is deliberately not in here; these two cover it outright.
             BlobBackgroundView(teamColor: currentTeamColor,
-                               paused: state.groupSheet != nil)
+                               paused: state.groupSheet != nil || state.gameRoute != nil)
                 .ignoresSafeArea()
 
             // All four stay mounted and are cross-faded rather than rebuilt, so
@@ -63,6 +64,16 @@ struct RootView: View {
             await state.keepUpToDate()
         }
         .task { await state.loadExtras() }
+        // A reminder for every half hour the app is on screen.
+        .task(id: phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                await pause(1800)
+                guard !Task.isCancelled else { return }
+                minutesOn += 30
+                state.showToast("You have been on prpht for \(minutesOn) minutes")
+            }
+        }
         .alert(state.namePrompt?.title ?? "", isPresented: Binding(get: { state.namePrompt != nil },
                                                                    set: { if !$0 { state.namePrompt = nil } })) {
             Button("Yes") { state.acceptNamePrompt() }
@@ -81,6 +92,11 @@ struct RootView: View {
         // One sheet for group bets and events, sliding up from the bottom.
         .sheet(item: $state.groupSheet) { sheet in
             GroupSheetView(state: state, sheet: sheet)
+        }
+        // Games take the whole screen.
+        .fullScreenCover(isPresented: Binding(get: { state.gameRoute != nil },
+                                              set: { if !$0 { state.gameRoute = nil } })) {
+            GameScreen(state: state)
         }
     }
 

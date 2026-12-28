@@ -74,6 +74,11 @@ final class AppState: ObservableObject {
     @Published private(set) var record: MyRecord? = nil
     @Published var balance: Double
 
+    // Games (see Games.swift)
+    @Published var duels: [Duel] = []
+    @Published var quickGames: [QuickGame] = []
+    @Published var gameRoute: GameRoute? = nil
+
     // Friends and groups (see Social.swift)
     @Published var inbox = Inbox()
     @Published var threads: [String: [ThreadMessage]] = [:]
@@ -127,8 +132,10 @@ final class AppState: ObservableObject {
             try await fixtures
             try await loadInbox()
             try await loadGroups()
+            try await loadGames()
+            await Faces.shared.load(api)
         } catch {
-            if api.session == nil { return onSignedOut() }
+            if api.session == nil { return signedOut() }
             showToast(explain(error))
         }
         loadingBoard = false
@@ -154,7 +161,7 @@ final class AppState: ObservableObject {
         for f in feed where !seen.contains(f.sport) { seen.append(f.sport) }
         sports = seen
         board = sportsbookGroups(from: feed)
-        if currentSport != "For You" && !seen.contains(currentSport) { currentSport = "For You" }
+        if currentSport != "For You" && currentSport != FeedSlot.games && !seen.contains(currentSport) { currentSport = "For You" }
         // drop selections that have closed or changed price
         let live = Set(feed.flatMap { f in f.selections.map { "\(f.id):\($0.name):\($0.odds)" } })
         bets.removeAll { !live.contains("\($0.id):\($0.odds)") }
@@ -169,13 +176,16 @@ final class AppState: ObservableObject {
         feed.first { $0.id == id }
     }
 
-    func signedOut() { onSignedOut() }
+    func signedOut() {
+        Faces.shared.forget()
+        onSignedOut()
+    }
 
     // MARK: Signing out and the account
 
     func signOut() async {
         await api.signOut()
-        onSignedOut()
+        signedOut()
     }
 
     func topUp() async {
@@ -213,7 +223,7 @@ final class AppState: ObservableObject {
             try await api.verify(email: api.session?.email ?? "", code: code)
             try await api.raw("delete_me")
             api.forget()
-            onSignedOut()
+            signedOut()
         } catch { showToast(explain(error)) }
     }
 
