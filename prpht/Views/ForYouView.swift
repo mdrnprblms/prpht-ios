@@ -158,6 +158,7 @@ struct FeedSlot: Identifiable {
     var who: [String] = []
 
     var id: String { "\(fixture.id):\(selection ?? "")" }
+    var colorHex: String { fixture.colorHex }
 
     @MainActor
     static func feed(state: AppState) -> [FeedSlot] {
