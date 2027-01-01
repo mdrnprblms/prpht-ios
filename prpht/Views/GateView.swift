@@ -12,7 +12,7 @@ import SwiftUI
 @MainActor
 final class GateModel: ObservableObject {
     enum Step: Equatable {
-        case loading, email, code, nda, join
+        case loading, email, code, invite, nda, join
         /// Nothing the person can do here: the reason is in `error`.
         case closed
         case inside
@@ -24,6 +24,8 @@ final class GateModel: ObservableObject {
     @Published private(set) var account: MyAccount?
     @Published private(set) var nda: NDA?
     @Published var email = ""
+    /// The invite code once checked, carried to the joining screen.
+    @Published private(set) var invite = ""
 
     private let api = API.shared
 
@@ -62,6 +64,15 @@ final class GateModel: ObservableObject {
         }
     }
 
+    func checkInvite(_ code: String) async {
+        let token = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        await run {
+            try await self.api.raw("check_invite", ["p_code": token])
+            self.invite = token
+            try await self.beforeJoining()
+        }
+    }
+
     func sign(name: String, agree: Bool) async {
         guard let nda else { return }
         await run {
@@ -86,6 +97,7 @@ final class GateModel: ObservableObject {
     func signedOut() {
         api.forget()
         account = nil
+        invite = ""
         error = ""
         step = .email
     }
@@ -127,7 +139,11 @@ final class GateModel: ObservableObject {
             error = "Joining is not open yet. Try again later."
             return
         }
-        step = nda.signed ? .join : .nda
+        if nda.needsCode == true {
+            step = .invite
+        } else {
+            step = nda.signed ? .join : .nda
+        }
     }
 }
 
@@ -171,6 +187,7 @@ struct GateView: View {
             ProgressView().frame(maxWidth: .infinity)
         case .email:  EmailStep(gate: gate)
         case .code:   CodeStep(gate: gate)
+        case .invite: InviteStep(gate: gate)
         case .nda:    NDAStep(gate: gate)
         case .join:   JoinStep(gate: gate)
         case .closed:
@@ -259,6 +276,25 @@ private struct CodeStep: View {
     }
 }
 
+private struct InviteStep: View {
+    @ObservedObject var gate: GateModel
+    @State private var code = ""
+
+    var body: some View {
+        gateTitle("Your invite code", "You need an invite code from a member.")
+        TextField("Invite code", text: $code)
+            .textInputAutocapitalization(.characters)
+            .autocorrectionDisabled()
+            .gateField()
+        GateButton(title: "Continue", gate: gate, ready: !code.isEmpty) {
+            await gate.checkInvite(code)
+        }
+        Button("Use a different email") { gate.signedOut() }
+            .font(zalando(.semibold, 13))
+            .frame(maxWidth: .infinity, minHeight: 44)
+    }
+}
+
 private struct NDAStep: View {
     @ObservedObject var gate: GateModel
     @State private var name = ""
@@ -316,5 +352,6 @@ private struct JoinStep: View {
                    ready: !code.isEmpty && !username.isEmpty && !display.isEmpty) {
             await gate.join(code: code, username: username, display: display, born: born)
         }
+        .onAppear { if code.isEmpty { code = gate.invite } }
     }
 }

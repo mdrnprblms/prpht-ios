@@ -47,8 +47,10 @@ struct MyRecord: Decodable {
 
 struct NDA: Decodable {
     let version: Int
-    let body: String
+    /// Held back until an invite code has been checked.
+    let body: String?
     let signed: Bool
+    let needsCode: Bool?
 }
 
 /// A row of the fixtures open for betting.
